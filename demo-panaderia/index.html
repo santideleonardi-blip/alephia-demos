@@ -708,6 +708,16 @@ img.mini.ph{width:30px;height:30px;flex:none;border-radius:8px;object-fit:cover}
  .pcard{border:2px solid #6b3a17;border-radius:6mm;padding:8mm;text-align:center;break-inside:avoid;font-family:inherit;color:#3a2414}
  .pcard svg{width:55mm;height:55mm}.pcard h2{margin:2mm 0;font-size:20pt}.pcard p{margin:1mm 0;font-size:11pt}}
 #lc-form .cfn,#ft-club2{display:grid;grid-template-columns:1fr;gap:4px}#lc-form .cfn .in,#ft-club2 .in{width:100%;max-width:none}
+
+.chk{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;font-size:14px;font-weight:600;line-height:1.35}
+.chk input{width:22px;height:22px;margin:0;accent-color:#6b3a17}
+.lnk{background:none;border:0;padding:0;min-height:0;color:#a3311f;text-decoration:underline;font:inherit;font-weight:700;cursor:pointer;text-align:left}
+#infosheet>.ifc+.lnk,#if-body .lnk{justify-self:start}
+.ghost.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,var(--line))}
+.privc{text-align:left;gap:8px}.privc .ghost{width:100%}
+.sep{border:0;border-top:2px dashed var(--line);margin:4px 0;width:100%}
+.priv p{font-size:14.5px;line-height:1.45}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
 <section class="view" id="v-duena">
   <div class="mtabs dtabs" role="tablist"><button data-dt="res" aria-selected="true">Resumen</button><button data-dt="caja" aria-selected="false">Caja</button><button data-dt="carta" aria-selected="false">Carta</button><button data-dt="promo" aria-selected="false">Promos</button><button data-dt="perm" aria-selected="false">Permisos</button><button data-dt="cli" aria-selected="false">Clientes</button><button data-dt="log" aria-selected="false">Registro</button><button data-dt="cfg" aria-selected="false">Ajustes</button></div>
@@ -734,9 +744,9 @@ img.mini.ph{width:30px;height:30px;flex:none;border-radius:8px;object-fit:cover}
     <div class="kpis" id="cl-kpis"></div>
     <div class="grid2">
       <div class="panel" style="grid-column:1/-1"><h3>Escaneos de la carta por día</h3><div class="hours" id="cl-scans"></div></div>
-      <div class="panel"><h3>Cumpleaños de esta semana</h3><div id="cl-bd"></div></div>
-      <div class="panel"><h3>Hace más de 30 días que no vienen</h3><div id="cl-away"></div></div>
-      <div class="panel" style="grid-column:1/-1"><h3>Sugerencias en privado</h3><p class="shint" style="margin:0 0 8px;font-size:14px">Lo que los clientes escriben desde la carta. Solo lo ves vos.</p><div id="cl-sugs"></div></div>
+      <div class="panel"><h3>Cumpleaños de esta semana</h3><p class="shint" style="margin:0 0 6px;font-size:13px">Solo clientes que aceptaron recibir mensajes por WhatsApp.</p><div id="cl-bd"></div></div>
+      <div class="panel"><h3>Hace más de 30 días que no vienen</h3><p class="shint" style="margin:0 0 6px;font-size:13px">Solo clientes que aceptaron recibir mensajes por WhatsApp.</p><div id="cl-away"></div></div>
+      <div class="panel" style="grid-column:1/-1"><h3>Mensajes privados de los clientes</h3><p class="shint" style="margin:0 0 8px;font-size:14px">Lo que los clientes te escriben desde "Escribirle a la dueña". Solo lo ves vos; no se publica en Google.</p><div id="cl-sugs"></div></div>
       <div class="panel" style="grid-column:1/-1"><div class="hrow"><h3>Clientes con tarjeta de sellos</h3><button class="ghost cpy" data-copy="clientes">Copiar para Excel</button></div><div class="scroll"><table class="cj" id="cl-tab"></table></div></div>
     </div>
   </div>
@@ -942,7 +952,7 @@ let tipPct=0;const tipOf=t=>Math.round(t*tipPct/100/10)*10;
 let thxSeen=null;
 function renderBill(){if(meth&&!meths().includes(meth))meth=null;let b=(billId&&S.bills.find(x=>x.id===billId))||pendingBill(),B=$('#bl-body');if(b&&b.void){billId=null;b=null}
  if(b){$('#bl-title').textContent=b.done?'¡Gracias por venir!':'Ya te llevamos la cuenta';
-  B.innerHTML=b.done?`<div class="thx ${thxSeen===b.id?'still':''}"><svg viewBox="0 0 84 84" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="42" cy="42" r="37" stroke="#2f8f5b" stroke-width="6"/><path d="M27 43l10 10 20-22" stroke="#2f8f5b" stroke-width="7"/></svg></div>${b.paidOnline?`<div class="paid"><b>Pago aprobado</b><div class="row"><span>Consumo</span><span class="price">${money(b.total)}</span></div>${b.tip?`<div class="row"><span>Propina</span><span class="price">${money(b.tip)}</span></div>`:''}<div class="row"><span>Pagaste con ${b.method}</span><b class="price">${money(b.total+(b.tip||0))}</b></div></div>`:'<p>La cuenta ya está cerrada.</p>'}<p class="see">¡Te esperamos pronto!</p><div class="rev ${thxSeen===b.id?'still':''}"><div class="stars" aria-hidden="true"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div><p><b>¿Nos dejás tu opinión?</b> Nos ayuda mucho a mejorar.</p><button class="big" id="rev-go">Dejar una reseña en Google</button><p class="rvn" id="rev-n" hidden>En el sistema real, este botón abre la página de reseñas de Google del local.</p></div>${thxExtra(b)}`:`<p>Le avisamos al mostrador. Pagás con <b>${b.method}</b>.</p><div class="row tot"><span>Total</span><span class="price">${money(billTotal(b))}</span></div>`;if(b.done)thxSeen=b.id;return}
+  B.innerHTML=b.done?`<div class="thx ${thxSeen===b.id?'still':''}"><svg viewBox="0 0 84 84" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="42" cy="42" r="37" stroke="#2f8f5b" stroke-width="6"/><path d="M27 43l10 10 20-22" stroke="#2f8f5b" stroke-width="7"/></svg></div>${b.paidOnline?`<div class="paid"><b>Pago aprobado</b><div class="row"><span>Consumo</span><span class="price">${money(b.total)}</span></div>${b.tip?`<div class="row"><span>Propina</span><span class="price">${money(b.tip)}</span></div>`:''}<div class="row"><span>Pagaste con ${b.method}</span><b class="price">${money(b.total+(b.tip||0))}</b></div></div>`:'<p>La cuenta ya está cerrada.</p>'}<p class="see">¡Te esperamos pronto!</p><div class="rev ${thxSeen===b.id?'still':''}"><div class="stars" aria-hidden="true"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div><p><b>¿Nos dejás tu opinión en Google Maps?</b> Es una reseña pública: la ve todo el que busca el local.</p><button class="big" id="rev-go">Dejar una reseña en Google Maps</button><p class="rvn" id="rev-n" hidden>En el sistema real, este botón abre la página de reseñas de Google Maps del local.</p></div>${thxExtra(b)}`:`<p>Le avisamos al mostrador. Pagás con <b>${b.method}</b>.</p><div class="row tot"><span>Total</span><span class="price">${money(billTotal(b))}</span></div>`;if(b.done)thxSeen=b.id;return}
  $('#bl-title').textContent='La cuenta de la mesa '+where.mesa;const O=openOrders();
  if(!O.length){B.innerHTML='<p style="color:var(--soft)">Todavía no hay pedidos desde esta mesa.</p>';return}
  const q={},am={},nm={};O.forEach(o=>o.items.forEach(x=>{const k=x.id+'|'+(x.op||'');q[k]=(q[k]||0)+x.q;am[k]=(am[k]||0)+line(x);nm[k]={id:x.id,op:x.op}}));const tot=O.reduce((s,o)=>s+total(o),0);
@@ -1255,7 +1265,7 @@ $('#lg-k').addEventListener('click',e=>{const b=e.target.closest('[data-lk]');if
 $('#lg-s').addEventListener('click',e=>{const b=e.target.closest('[data-ls]');if(b){lgS=b.dataset.ls;renderLog()}});
 document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>{let rows;
  if(b.dataset.copy==='caja'){const {cols,rows:R}=cajaData();rows=[['Sucursal',...cols,'Total','Propinas','Sin cobrar','Cancelados']].concat(R.map(r=>[r.n,...r.v,r.tot,r.tip,r.open,r.cxn]))}
- else if(b.dataset.copy==='clientes')rows=[['Nombre','WhatsApp','Visitas','Sellos','Premios canjeados','Última visita','Cumpleaños']].concat(cards().map(c=>[c.n,c.ph,c.v,c.st,c.red,fdate(c.last),c.bd?bdTxt(c.bd):'']));
+ else if(b.dataset.copy==='clientes')rows=[['Nombre','WhatsApp','Visitas','Sellos','Premios canjeados','Última visita','Cumpleaños','Acepta WhatsApp']].concat(cards().map(c=>[c.n,c.ph,c.v,c.st,c.red,fdate(c.last),c.bd?bdTxt(c.bd):'',c.optin===false?'No':'Sí']));
  else rows=[['Hora','Quién','Qué']].concat(logRows().map(x=>[hhmm(x.t),x.who,x.txt]));copyText(rows.map(r=>r.join('\t')).join('\n'),b)}));
 $('#rd-ch').addEventListener('click',e=>{const b=e.target.closest('[data-rc]');if(!b)return;S.cfg=S.cfg||{};S.cfg.rd=Object.assign(rdc(),{ch:b.dataset.rc});logAdd('ajustes','Resumen diario: '+b.dataset.rc);save();render()});
 ['rd-to','rd-at'].forEach(id=>$('#'+id).addEventListener('change',e=>{S.cfg=S.cfg||{};S.cfg.rd=Object.assign(rdc(),{[id==='rd-to'?'to':'at']:e.target.value.replace(/[<>&"'`]/g,'').slice(0,60)});save();e.target.blur();render()}));
@@ -1273,7 +1283,7 @@ new MutationObserver(L=>{for(const m of L){const el=m.target;if(el.classList.con
 const LOC_DEF={centro:{addr:'Av. Colón 450, Córdoba',hours:'Todos los días de 7 a 21 h',net:'LaHornada-Clientes',pass:'medialunas2026',wa:'351 555-0101',ig:'lahornada.panaderia'},
  norte:{addr:'Av. Rafael Núñez 3900, Córdoba',hours:'Lunes a sábado de 7 a 21 h · Domingos de 8 a 13 h',net:'LaHornada-Norte',pass:'facturas2026',wa:'351 555-0102',ig:'lahornada.panaderia'},
  cerro:{addr:'Av. Fader 3200, Córdoba',hours:'Todos los días de 7:30 a 20:30 h',net:'LaHornada-Cerro',pass:'chipa2026',wa:'351 555-0103',ig:'lahornada.panaderia'}};
-const FEATS=[['wifi','Wifi con un toque','Red y clave para copiar, y un QR para conectar otro celular'],['info','Info del local','Horarios, cómo llegar, WhatsApp e Instagram'],['club','Tarjeta de sellos','Un sello por visita y un premio al completarla'],['bday','Cumpleaños en la tarjeta','Le pide el cumpleaños al cliente para saludarlo'],['sug','Sugerencias en privado','El cliente te escribe lo que mejoraría; solo lo ves vos']];
+const FEATS=[['wifi','Wifi con un toque','Red y clave para copiar, y un QR para conectar otro celular'],['info','Info del local','Horarios, cómo llegar, WhatsApp e Instagram'],['club','Tarjeta de sellos','Un sello por visita y un premio al completarla'],['bday','Cumpleaños en la tarjeta','Le pide el cumpleaños al cliente para saludarlo'],['sug','Mensajes privados a la dueña','El cliente te escribe lo que mejoraría; solo lo ves vos (aparte de las reseñas de Google Maps)']];
 const feat=k=>(((S.cfg||{}).feat||{})[k])!==false;
 const loc=(k=where.suc)=>Object.assign({},LOC_DEF[k],(((S.cfg||{}).loc||{})[k])||{});
 const clubN=()=>Math.min(12,Math.max(3,+((S.cfg||{}).clubN)||6));
@@ -1295,7 +1305,7 @@ const mesaUrl=(suc,n)=>location.origin+location.pathname+'#mesa-'+suc+'-'+n;
 function seedClub(){const now=Date.now(),D=864e5,N=6,td=new Date();
  const bdIn=k=>{const d=new Date(now+k*D);return String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
  const P=[['Ramiro Gómez',9,2,bdIn(2)],['Lucía Fernández',14,1,'03-14'],['Martín Díaz',3,5,''],['Sofía Romero',7,0,bdIn(5)],['Agustina Paz',2,12,'09-22'],['Nicolás Sosa',11,3,'11-02'],['Valentina Ruiz',1,41,''],['Julián Torres',5,8,'06-30'],['Camila Medina',4,36,'01-19'],['Tomás Herrera',8,1,''],['Florencia Castro',6,2,'08-08'],['Joaquín Molina',1,55,'12-01'],['Micaela Ortiz',3,4,''],['Federico Luna',10,6,'04-27']];
- const cards={};P.forEach(([n,v,ago,bd],i)=>{const ph='351 555-'+String(2101+i);cards[ph]={n,ph,bd,v,st:v%N,red:Math.floor(v/N),last:now-ago*D-3600e3*(1+i%5),first:now-(ago+(v<=3?v*5:v*9))*D}});
+ const cards={};P.forEach(([n,v,ago,bd],i)=>{const ph='351 555-'+String(2101+i);cards[ph]={n,ph,bd,optin:i%4!==2,v,st:v%N,red:Math.floor(v/N),last:now-ago*D-3600e3*(1+i%5),first:now-(ago+(v<=3?v*5:v*9))*D}});
  const scansDay={};for(let k=1;k<=30;k++){const d=new Date(now-k*D),w=d.getDay()===0||d.getDay()===6?1.5:1;scansDay[dkey(d)]={centro:Math.round((40+Math.random()*25)*w),norte:Math.round((24+Math.random()*18)*w),cerro:Math.round((18+Math.random()*14)*w)}}
  scansDay[dkey()]={centro:9,norte:5,cerro:4};
  const redeems=[];for(let k=0;k<9;k++)redeems.push({t:now-(1+Math.random()*28)*D,suc:Object.keys(SUC)[k%3]});
@@ -1311,45 +1321,72 @@ function renderHLinks(){const H=$('#hlinks');if(!H)return;const L=[];if(feat('wi
  if(feat('club')){const c=myCard();L.push(`<button data-if="club">Mi tarjeta${c?` <b>${c.st}/${clubN()}</b>`:''}</button>`)}
  if(feat('info')||feat('sug'))L.push('<button data-if="info">Info del local</button>');const h=L.join('');if(H.innerHTML!==h)H.innerHTML=h}
 let ifMode='info',ifMsg='',sugSent=false,bdOpen=false;
-function openInfo(m){ifMode=m;ifMsg='';sugSent=false;$('#infosheet').hidden=false;renderInfo()}
-function renderInfo(){const B=$('#if-body'),l=loc(),N=clubN();if(B.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select'))return;let h='';
+let ifPrev=null,delAsk=false,DRAFT={};
+function openInfo(m){if(m==='priv'&&!$('#infosheet').hidden)ifPrev=ifMode;else ifPrev=null;ifMode=m;ifMsg='';delAsk=false;if(m!=='priv')sugSent=false;$('#infosheet').hidden=false;renderInfo();$('#infosheet').scrollTop=0}
+function renderInfo(){const B=$('#if-body'),l=loc(),N=clubN();if(B.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select'))return;if(B.querySelector('#clf')){DRAFT={};B.querySelectorAll('#clf input,#clf select').forEach(i=>DRAFT[i.id]=i.type==='checkbox'?i.checked:i.value)}let h='';
  if(ifMode==='wifi'){h=`<h2>Wifi gratis</h2><div class="ifc"><div class="wfr"><span>Red</span><b>${esc(l.net)}</b><span>Clave</span><b>${esc(l.pass)}</b></div><button class="big" data-copyw>Copiar la clave</button>${ifMsg?`<p class="okmsg">${ifMsg}</p>`:''}</div>
   <div class="ifc wqr">${qrSvg(wifiStr(l))}<span>¿Otro celular? Que lo escanee con la cámara y se conecta solo.</span></div>`}
  else if(ifMode==='club'){const c=myCard();
   if(!c){h=`<h2>Tu tarjeta de sellos</h2><div class="ifc"><p>Cada vez que venís sumás un sello. Con <b>${N} sellos</b> te regalamos: <b>${esc(clubPrize())}</b>.</p><div class="dots">${Array.from({length:N},(_,i)=>`<i class="${i===N-1?'gift':''}">${i===N-1?'🎁':i+1}</i>`).join('')}</div></div>
    <form class="ifc clf" id="clf"><label for="cl-n">Tu nombre</label><input class="in" id="cl-n" maxlength="40" autocomplete="given-name" required><label for="cl-ph">Tu WhatsApp</label><input class="in" id="cl-ph" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="Ej.: 351 555-1234" required>
    ${feat('bday')?`<label>Tu cumpleaños (opcional, para saludarte)</label><div class="two"><select class="in" id="cl-bd" aria-label="Día"><option value="">Día</option>${Array.from({length:31},(_,i)=>`<option>${i+1}</option>`).join('')}</select><select class="in" id="cl-bm" aria-label="Mes"><option value="">Mes</option>${MESES.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('')}</select></div>`:''}
-   ${ifMsg?`<p class="err" style="margin:0">${ifMsg}</p>`:''}<button class="big" type="submit">Activar mi tarjeta</button><p class="shint" style="margin:0;font-size:13px">El sello se suma solo cuando se cobra la cuenta de tu mesa. Tus datos son solo para el local.</p></form>`}
+   <label class="chk"><input type="checkbox" id="cl-ok"><span>Acepto que La Hornada guarde mis datos <b>solo para la tarjeta de sellos</b>, según la <button type="button" class="lnk" data-if="priv">política de privacidad y bases</button>. (Obligatorio)</span></label>
+   <label class="chk"><input type="checkbox" id="cl-wa"><span>Quiero recibir por WhatsApp ${feat('bday')?'un saludo en mi cumpleaños y ':''}novedades del local. (Opcional: podés dejarlo sin marcar)</span></label>
+   ${ifMsg?`<p class="err" style="margin:0">${ifMsg}</p>`:''}<button class="big" type="submit">Activar mi tarjeta</button><p class="shint" style="margin:0;font-size:13px">El sello se suma solo cuando se cobra la cuenta de tu mesa. Podés borrar tus datos cuando quieras desde "Mi tarjeta".</p></form>`}
   else{const full=c.st>=N;h=`<h2>Hola, ${esc(c.n.split(' ')[0])} 👋</h2><div class="ifc"><p><b>Tenés ${c.st} ${c.st===1?'sello':'sellos'} de ${N}</b></p><div class="dots">${Array.from({length:N},(_,i)=>`<i class="${i<c.st?'on':''} ${i===N-1?'gift':''}">${i<c.st?'✓':i===N-1?'🎁':i+1}</i>`).join('')}</div>
    <p class="shint" style="margin:0">${full?'¡Completaste la tarjeta!':`Te ${N-c.st===1?'falta 1 visita':'faltan '+(N-c.st)+' visitas'} para: <b>${esc(clubPrize())}</b>. El sello se suma solo cuando se cobra la cuenta.`}</p></div>
    ${full?`<div class="prize"><b>🎁 Ganaste: ${esc(clubPrize())}</b><button class="big" data-redeem>Canjear ahora en la mesa ${where.mesa}</button></div>`:''}${ifMsg?`<p class="okmsg">${ifMsg}</p>`:''}
-   <button class="ghost" data-notme>No soy ${esc(c.n.split(' ')[0])}</button>`}}
- else if(ifMode==='sug'){h=`<h2>¿Algo para mejorar?</h2>${sugForm()}`}
+   <div class="ifc"><label class="chk"><input type="checkbox" data-optin ${c.optin?'checked':''}><span>Recibir por WhatsApp ${feat('bday')?'mi saludo de cumpleaños y ':''}novedades del local</span></label></div>
+   <button class="ghost" data-notme>No soy ${esc(c.n.split(' ')[0])}</button>
+   <button class="ghost danger" data-del>${delAsk?'¿Seguro? Tocá de nuevo para borrar todo':'Borrar mis datos'}</button>
+   <button class="lnk" data-if="priv">Privacidad y bases de la tarjeta de sellos</button>`}}
+ else if(ifMode==='sug'){h=`<h2>¿Algo para mejorar?</h2>${sugForm()}${ifMsg?`<p class="rvn" style="margin:0">${ifMsg}</p>`:''}`}
+ else if(ifMode==='priv'){h=privText()}
+ else if(ifMode==='deleted'){h='<h2>Listo</h2><div class="ifc"><p>Borramos tu nombre, tu WhatsApp, tu cumpleaños y tus sellos. Ya no quedan guardados en el sistema.</p></div>'}
  else{h=`<h2>La Hornada · ${SUC[where.suc]}</h2>`;if(feat('info'))h+=`<div class="ifc"><h3>Horarios</h3><p>${esc(l.hours)}</p><h3>Dirección</h3><p>${esc(l.addr)}</p><a class="big" style="text-align:center;text-decoration:none;display:block;padding:14px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.addr)}">Cómo llegar</a><div class="ilinks"><button class="ghost" data-demo="wa">WhatsApp</button><button class="ghost" data-demo="ig">Instagram</button></div>${ifMsg?`<p class="rvn" style="margin:0">${ifMsg}</p>`:''}</div>`;
-  if(feat('sug'))h+=`<div class="ifc"><h3>¿Algo para mejorar?</h3>${sugForm(true)}</div>`}
- B.innerHTML=h}
-function sugForm(inner){if(sugSent)return `<p class="okmsg">¡Gracias! Se lo mandamos a la dueña. Solo lo ve ella.</p>`;return `<form class="sugf ${inner?'':'ifc'}" id="sugf"><label for="sg-t" style="font-weight:700">Contanos en privado</label><textarea class="in" id="sg-t" maxlength="500" placeholder="Lo que mejorarías del local, la atención o la carta" required></textarea><button class="big" type="submit">Enviar a la dueña</button><p class="shint" style="margin:0;font-size:13px">No se publica en ningún lado.</p></form>`}
+  h+=`<div class="ifc"><h3>Tu opinión</h3><p><b>Reseña pública en Google Maps:</b> la ve todo el que busca el local.</p><button class="ghost" data-demo="gmaps">Dejar una reseña en Google Maps</button>${feat('sug')?`<hr class="sep">${sugForm(true)}`:''}</div>`;
+  if(feat('club'))h+=`<button class="lnk" data-if="priv">Privacidad y bases de la tarjeta de sellos</button>`}
+ B.innerHTML=h;if(B.querySelector('#clf'))Object.entries(DRAFT).forEach(([id,v])=>{const i=document.getElementById(id);if(i){if(i.type==='checkbox')i.checked=v;else i.value=v}})}
+function sugForm(inner){if(sugSent)return `<div class="${inner?'':'ifc'}" style="display:grid;gap:10px"><p class="okmsg">¡Gracias! Se lo mandamos a la dueña. Solo lo lee ella.</p><p style="margin:0">¿Querés contarlo también en Google Maps? Ahí sí es público.</p><button class="ghost" data-demo="gmaps">Dejar una reseña en Google Maps</button></div>`;return `<form class="sugf ${inner?'':'ifc'}" id="sugf"><p style="margin:0">🔒 <b>Mensaje privado para la dueña.</b> Solo lo lee ella: no se publica en Google ni en ningún lado.</p><label for="sg-t" class="vh">Tu mensaje</label><textarea class="in" id="sg-t" maxlength="500" placeholder="Lo que mejorarías del local, la atención o la carta" required></textarea><button class="big" type="submit">Enviar a la dueña</button></form>`}
 function thxExtra(b){let h='';const st=S.lastStamp&&S.lastStamp[mkey()],N=clubN();
  if(feat('club')){if(st&&st.t>=b.t-180000){const c=S.club.cards[st.ph];h+=`<div class="stampbox">⭐ Sumaste un sello por esta visita<span>${st.st>=N?`¡Completaste la tarjeta! En tu próxima visita canjeá: ${esc(clubPrize())}`:`Tenés ${st.st} de ${N}${c?', '+esc(c.n.split(' ')[0]):''}`}</span></div>`}
   else if(Date.now()-b.t<30*60000)h+=`<button class="ghost" data-if="club">Sumá el sello de esta visita ⭐</button>`}
- if(feat('sug'))h+=`<button class="ghost" data-if="sug">¿Algo para mejorar? Contanos en privado</button>`;return h}
+ if(feat('sug'))h+=`<div class="ifc privc"><b>¿Algo para mejorar?</b><p>Mandale un mensaje privado a la dueña. <b>Solo lo lee ella:</b> no se publica en Google ni en ningún lado.</p><button class="ghost" data-if="sug">Escribirle a la dueña</button></div>`;return h}
 
 document.addEventListener('click',e=>{const t=e.target;
  const o=t.closest('[data-if]');if(o&&$('#v-cliente').contains(o)){if(o.closest('#bill'))$('#bill').hidden=true;openInfo(o.dataset.if);return}
- if(t.closest('#if-x')){$('#infosheet').hidden=true;return}
+ if(t.closest('#if-x')){if(ifMode==='priv'&&ifPrev){ifMode=ifPrev;ifPrev=null;renderInfo();return}$('#infosheet').hidden=true;return}
+ if(t.closest('[data-del]')){if(!delAsk){delAsk=true;renderInfo();return}const k=mkey();if(S.link[k]===ME)delete S.link[k];if(ME&&S.club.cards[ME])delete S.club.cards[ME];setMe(null);delAsk=false;ifMsg='';save();render();ifMode='deleted';$('#infosheet').scrollTop=0;$('#if-body').innerHTML='<h2>Listo</h2><div class="ifc"><p>Borramos tu nombre, tu WhatsApp, tu cumpleaños y tus sellos. Ya no quedan guardados en el sistema.</p></div>';return}
  if(t.closest('[data-copyw]')){const l=loc();try{navigator.clipboard.writeText(l.pass).then(()=>{ifMsg='¡Clave copiada! Pegala al conectarte a '+l.net+'.';renderInfo()},()=>{ifMsg='Copiala a mano: '+l.pass;renderInfo()})}catch(x){ifMsg='Copiala a mano: '+l.pass;renderInfo()}return}
- const dm=t.closest('[data-demo]');if(dm){const l=loc();ifMsg=dm.dataset.demo==='wa'?`En el sistema real abre el WhatsApp del local (${l.wa}).`:`En el sistema real abre el Instagram del local (@${l.ig}).`;renderInfo();return}
+ const dm=t.closest('[data-demo]');if(dm){const l=loc();ifMsg=dm.dataset.demo==='wa'?`En el sistema real abre el WhatsApp del local (${l.wa}).`:dm.dataset.demo==='gmaps'?'En el sistema real abre la página de reseñas de Google Maps del local.':`En el sistema real abre el Instagram del local (@${l.ig}).`;renderInfo();return}
  if(t.closest('[data-notme]')){const k=mkey();if(S.link[k]===ME)delete S.link[k];setMe(null);save();ifMsg='';renderInfo();renderHLinks();return}
  if(t.closest('[data-redeem]')){const c=myCard();if(!c||c.st<clubN())return;c.st=0;c.red++;S.club.redeems.push({t:Date.now(),suc:where.suc});S.calls.push({id:++S.seq,suc:where.suc,mesa:where.mesa,t:Date.now(),done:false,prize:clubPrize(),who:c.n});ifMsg='¡Listo! Ya le avisamos a la moza: te lo lleva a la mesa.';save();render();renderInfo();return}});
+document.addEventListener('change',e=>{const o=e.target.closest('[data-optin]');if(!o)return;const c=myCard();if(c){c.optin=o.checked;save()}});
 document.addEventListener('submit',e=>{
  if(e.target.id==='clf'){e.preventDefault();const n=$('#cl-n').value.trim(),ph=digits($('#cl-ph').value);if(n.length<2||ph.length<8){ifMsg='Poné tu nombre y un WhatsApp válido.';renderInfo();return}
+  if(!$('#cl-ok').checked){ifMsg='Para activar la tarjeta tenés que aceptar la política de privacidad.';renderInfo();return}const optin=$('#cl-wa').checked;
   const key=ph.replace(/^(?:54)?9?/,'').replace(/^(\d{3})(\d{3})(\d+)$/,'$1 $2-$3');let bd='';if(feat('bday')){const d=$('#cl-bd')&&$('#cl-bd').value,m=$('#cl-bm')&&$('#cl-bm').value;if(d&&m)bd=String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
-  const C=S.club.cards;if(!C[key])C[key]={n,ph:key,bd,v:0,st:0,red:0,last:0,first:Date.now()};else{C[key].n=n;if(bd)C[key].bd=bd}
-  setMe(key);const B=S.bills.filter(b=>b.done&&!b.void&&b.suc===where.suc&&b.mesa===where.mesa&&Date.now()-b.t<30*60000).pop(),st=S.lastStamp[mkey()];
+  const C=S.club.cards;if(!C[key])C[key]={n,ph:key,bd,v:0,st:0,red:0,last:0,first:Date.now(),optin,okAt:Date.now()};else{C[key].n=n;if(bd)C[key].bd=bd;C[key].optin=optin;C[key].okAt=Date.now()}
+  setMe(key);DRAFT={};const B=S.bills.filter(b=>b.done&&!b.void&&b.suc===where.suc&&b.mesa===where.mesa&&Date.now()-b.t<30*60000).pop(),st=S.lastStamp[mkey()];
   if(B&&!(st&&st.t>=B.t-180000))applyStamp(key,where.suc,where.mesa);else if(!B)S.link[mkey()]=key;
   ifMsg=B?'¡Listo! Ya sumaste el sello de hoy.':'¡Listo! Tu tarjeta está activa: el sello se suma cuando se cobre la cuenta.';save();render();renderInfo();return}
  if(e.target.id==='sugf'){e.preventDefault();const v=$('#sg-t').value.trim();if(v.length<3)return;S.club.seq=(S.club.seq||0)+1;S.club.sugs.push({id:S.club.seq,t:Date.now(),suc:where.suc,mesa:where.mesa,txt:v.slice(0,500),read:false});sugSent=true;save();render();renderInfo()}});
 
+
+function privText(){const l=loc(),N=clubN();return `<h2>Privacidad y bases</h2><p class="rvn" style="margin:0">Texto de ejemplo para la demo. En el sistema real lo revisa un abogado y lleva los datos reales del local.</p>
+<div class="ifc priv"><h3>Política de privacidad</h3>
+<p><b>Quién guarda tus datos:</b> La Hornada (${esc(l.addr)}). El sistema lo provee Alephia, que solo procesa los datos por cuenta del local y no los usa para nada más.</p>
+<p><b>Qué datos:</b> tu nombre, tu WhatsApp, tu cumpleaños si lo cargás, y tus visitas y sellos.</p>
+<p><b>Para qué:</b> solo para tu tarjeta de sellos y tus premios. Si marcaste la casilla de WhatsApp, también para mandarte un saludo de cumpleaños y novedades del local. Podés darte de baja cuando quieras desde "Mi tarjeta".</p>
+<p><b>No los compartimos:</b> no se venden ni se pasan a otras empresas.</p>
+<p><b>Tus derechos:</b> podés pedir ver, corregir o borrar tus datos. Lo más rápido es el botón "Borrar mis datos" en "Mi tarjeta", o escribirle al local por WhatsApp (${esc(l.wa)}). Si no te responden, podés reclamar ante la Agencia de Acceso a la Información Pública (AAIP), que controla la Ley 25.326 de Protección de Datos Personales.</p>
+<p><b>Qué se guarda en tu celular:</b> solo lo necesario para que la carta recuerde tu tarjeta y tu mesa. No usamos cookies de publicidad.</p>
+<p><b>Mensajes a la dueña:</b> lo que escribís en "Escribirle a la dueña" lo lee solo ella y no se publica. Las reseñas de Google Maps las publicás vos en Google y son públicas.</p></div>
+<div class="ifc priv"><h3>Bases de la tarjeta de sellos</h3>
+<p>Sumás un sello por visita, cuando se cobra la cuenta de tu mesa. Con ${N} sellos ganás: <b>${esc(clubPrize())}</b>.</p>
+<p>El premio se canjea en el local desde "Mi tarjeta", no se cambia por dinero y es personal.</p>
+<p>Los sellos no se dan a cambio de reseñas ni de opiniones.</p>
+<p>El local puede cambiar el premio o terminar la promoción avisando en la carta; los premios ya ganados se respetan.</p></div>`}
 /* Panel de la dueña: Clientes */
 function renderClub(){if(!S.club||$('#d-cli').hidden&&cur!=='duena')return;const now=Date.now(),D=864e5,C=cards(),N=clubN();
  const days=[...Array(30)].map((_,i)=>dkey(now-i*D)),sc=d=>Object.values(S.club.scansDay[d]||{}).reduce((a,b)=>a+b,0);
@@ -1358,10 +1395,10 @@ function renderClub(){if(!S.club||$('#d-cli').hidden&&cur!=='duena')return;const
  $('#cl-kpis').innerHTML=[['Escaneos de la carta',scans30.toLocaleString('es-AR'),`<span class="dlt">${scansT} hoy</span>`],['Clientes con tarjeta',C.length,`<span class="dlt up">${nw} nuevos este mes</span>`],['Volvieron más de una vez',C.length?Math.round(back/C.length*100)+'%':'—',`<span class="dlt">${back} de ${C.length}</span>`],['Premios canjeados',red30,`<span class="dlt">en 30 días</span>`]].map(([l,v,dl],i)=>`<div class="kpi k${i}"><i></i><small>${l}</small><b class="num">${v}</b>${dl}</div>`).join('');
  const d14=days.slice(0,14).reverse(),mx=Math.max(1,...d14.map(sc));$('#cl-scans').innerHTML=d14.map(d=>{const v=sc(d),dt=new Date(d+'T12:00');return `<div class="${d===days[0]?'now':''}"><i style="height:${v/mx*80}%"><b>${v}</b></i>${dt.getDate()}/${dt.getMonth()+1}</div>`}).join('');
  if(!feat('club')){$('#cl-bd').innerHTML=$('#cl-away').innerHTML='<p class="empt">La tarjeta de sellos está apagada. Podés prenderla en Ajustes.</p>';$('#cl-tab').innerHTML=''}
- else{const td=new Date();const up=C.filter(c=>c.bd).map(c=>{const [m,d]=c.bd.split('-').map(Number);let x=new Date(td.getFullYear(),m-1,d);if(x<new Date(td.getFullYear(),td.getMonth(),td.getDate()))x.setFullYear(x.getFullYear()+1);return {c,dd:Math.round((x-new Date(td.getFullYear(),td.getMonth(),td.getDate()))/D)}}).filter(x=>x.dd<=7).sort((a,b)=>a.dd-b.dd);
+ else{const td=new Date();const up=C.filter(c=>c.bd&&c.optin!==false).map(c=>{const [m,d]=c.bd.split('-').map(Number);let x=new Date(td.getFullYear(),m-1,d);if(x<new Date(td.getFullYear(),td.getMonth(),td.getDate()))x.setFullYear(x.getFullYear()+1);return {c,dd:Math.round((x-new Date(td.getFullYear(),td.getMonth(),td.getDate()))/D)}}).filter(x=>x.dd<=7).sort((a,b)=>a.dd-b.dd);
   $('#cl-bd').innerHTML=up.length?`<div class="pl">${up.map(({c,dd})=>`<div class="pli"><div><b>${esc(c.n)}</b><small>${dd===0?'¡Hoy!':dd===1?'Mañana':'En '+dd+' días'} · ${bdTxt(c.bd)}</small></div><button data-msg="${esc(c.ph)}" data-k="bd">Copiar saludo</button></div>`).join('')}</div>`:'<p class="empt">Nadie cumple años esta semana.</p>';
-  const aw=C.filter(c=>c.last&&c.last<now-30*D).sort((a,b)=>a.last-b.last);$('#cl-away').innerHTML=aw.length?`<div class="pl">${aw.slice(0,6).map(c=>`<div class="pli"><div><b>${esc(c.n)}</b><small>Última visita: ${fdate(c.last)} · ${c.v} visitas</small></div><button data-msg="${esc(c.ph)}" data-k="away">Copiar mensaje</button></div>`).join('')}</div>`:'<p class="empt">Todos vinieron este mes. 🎉</p>';
-  $('#cl-tab').innerHTML=`<thead><tr><th>Cliente</th><th>WhatsApp</th><th>Visitas</th><th>Sellos</th><th>Premios</th><th>Última visita</th><th>Cumpleaños</th></tr></thead><tbody>${C.map(c=>`<tr><td>${esc(c.n)}</td><td>${esc(c.ph)}</td><td>${c.v}</td><td>${c.st}/${N}</td><td>${c.red}</td><td>${fdate(c.last)||'—'}</td><td>${c.bd?bdTxt(c.bd):'—'}</td></tr>`).join('')}</tbody>`}
+  const aw=C.filter(c=>c.optin!==false&&c.last&&c.last<now-30*D).sort((a,b)=>a.last-b.last);$('#cl-away').innerHTML=aw.length?`<div class="pl">${aw.slice(0,6).map(c=>`<div class="pli"><div><b>${esc(c.n)}</b><small>Última visita: ${fdate(c.last)} · ${c.v} visitas</small></div><button data-msg="${esc(c.ph)}" data-k="away">Copiar mensaje</button></div>`).join('')}</div>`:'<p class="empt">Todos vinieron este mes. 🎉</p>';
+  $('#cl-tab').innerHTML=`<thead><tr><th>Cliente</th><th>WhatsApp</th><th>Visitas</th><th>Sellos</th><th>Premios</th><th>Última visita</th><th>Cumpleaños</th><th>Acepta WhatsApp</th></tr></thead><tbody>${C.map(c=>`<tr><td>${esc(c.n)}</td><td>${esc(c.ph)}</td><td>${c.v}</td><td>${c.st}/${N}</td><td>${c.red}</td><td>${fdate(c.last)||'—'}</td><td>${c.bd?bdTxt(c.bd):'—'}</td><td>${c.optin===false?'No':'Sí'}</td></tr>`).join('')}</tbody>`}
  const sg=S.club.sugs.slice().sort((a,b)=>b.t-a.t);$('#cl-sugs').innerHTML=!feat('sug')&&!sg.length?'<p class="empt">Las sugerencias están apagadas. Podés prenderlas en Ajustes.</p>':sg.length?`<div class="sugl">${sg.map(x=>`<div class="sgi ${x.read?'':'new'}"><small>${SUC[x.suc]} · Mesa ${x.mesa} · ${fdate(x.t)} ${hhmm(x.t)}</small><p>${esc(x.txt)}</p>${x.read?'':`<button data-sread="${x.id}">Marcar como leída</button>`}</div>`).join('')}</div>`:'<p class="empt">Todavía no hay sugerencias.</p>'}
 const msgOf=(k,c)=>k==='bd'?`¡Feliz cumple, ${c.n.split(' ')[0]}! 🎂 En La Hornada te esperamos con un regalo: pasá esta semana y te invitamos ${clubPrize().toLowerCase()}.`:`¡Hola, ${c.n.split(' ')[0]}! Te extrañamos en La Hornada 🥐 Esta semana, con tu tarjeta de sellos, tu próxima visita vale doble.`;
 $('#d-cli').addEventListener('click',e=>{const m=e.target.closest('[data-msg]');if(m){const c=S.club.cards[m.dataset.msg];if(c)copyText(msgOf(m.dataset.k,c),m);return}
