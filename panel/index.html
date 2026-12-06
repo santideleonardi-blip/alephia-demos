@@ -40,7 +40,7 @@ h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
   <form class="lbox" id="f-login">
     <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#3b3f63" stroke-width="1.5"/><path d="M7 23 16 8l9 15" fill="none" stroke="#f3f1ea" stroke-width="2.2" stroke-linejoin="round"/><circle cx="7" cy="23" r="2.4" fill="#2DD4BF"/><circle cx="16" cy="8" r="2.4" fill="#FF6B4A"/><circle cx="25" cy="23" r="2.4" fill="#C6F432"/><circle cx="16" cy="18" r="2.2" fill="#FFB547"/></svg>aleph<b>ia</b> · pedidos</div>
     <h1 id="l-title">Entrá a tu panel</h1>
-    <p id="l-sub">Los pedidos que toma tu asistente por teléfono, tu carta y los datos de tu local.</p>
+    <p id="l-sub">Los pedidos que toma tu asistente por llamada o chat, tu carta y los datos de tu local.</p>
     <label>Email<input type="email" id="l-email" autocomplete="email" required></label>
     <label>Contraseña<input type="password" id="l-pass" autocomplete="current-password" minlength="6" required></label>
     <div class="msg" id="l-msg" hidden></div>
@@ -85,7 +85,7 @@ main{padding:18px max(3vw,14px) 40px;max-width:1400px;margin:0 auto}
 .tk.fresh{animation:in 1.2s ease}@keyframes in{0%{box-shadow:0 0 0 4px var(--amber)}100%{box-shadow:0 0 0 0 transparent}}
 .tk .hd{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.tk .hd b{font-size:24px}.tk .hd small{color:var(--soft);font-size:14px}
 .tk ul{margin:0;padding:0;list-style:none;font-size:17px}.tk li b{color:var(--amber);margin-right:4px}
-.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;background:var(--card2);color:var(--soft)}.tag.env{background:#3a1a16;color:#ffb3a3}.tag.ret{background:#0f2f2b;color:var(--teal)}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;background:var(--card2);color:var(--soft)}.tag.env{background:#3a1a16;color:#ffb3a3}.tag.ret{background:#0f2f2b;color:var(--teal)}.tag.chat{background:#2a2410;color:var(--amber)}
 .tk .meta{color:var(--soft);font-size:14px}
 .tk .acts{display:flex;gap:6px}.tk .acts button{flex:1}
 .col.c0 .tk .go{background:var(--coral);color:#fff}.col.c1 .tk .go{background:var(--amber);color:#1a1205}.col.c2 .tk .go{background:var(--teal);color:#062a26}
@@ -148,12 +148,20 @@ main{padding:18px max(3vw,14px) 40px;max-width:1400px;margin:0 auto}
 .agc{background:var(--card);border-radius:18px;padding:16px}.agc h3{font-size:18px;margin-bottom:8px}.agc p{margin:0 0 8px;color:var(--soft)}
 .agc pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font:14px/1.5 "Space Grotesk",system-ui,sans-serif;max-height:460px;overflow:auto;margin:0}
 .agc .code{font-size:20px;font-weight:700;color:var(--amber)}
+.agc .url{font-size:17px;word-break:break-all}
+.lkb{display:flex;flex-wrap:wrap;gap:8px}.lka{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;background:var(--card2);color:var(--ink);text-decoration:none;font-weight:600}
+.qr{background:#fff;border-radius:14px;padding:12px;width:200px;margin-top:6px}.qr svg{display:block;width:100%;height:auto}
+.lk{grid-column:1/-1}
 @media(max-width:820px){.ag{grid-template-columns:minmax(0,1fr)}}
 </style>
     <section id="p-agente" role="tabpanel" hidden>
-      <div class="ch"><div><h2>Tu asistente telefónico</h2><p>Atiende tu teléfono, toma los pedidos y los manda a la pestaña Cocina.</p></div></div>
+      <div class="ch"><div><h2>Tu asistente</h2><p>Atiende llamadas y chats, toma los pedidos y los manda a la pestaña Cocina.</p></div></div>
       <div class="ag">
-        <div class="agc"><h3>Cómo funciona</h3><p>Tus clientes llaman al número de siempre. El asistente atiende, toma el pedido con la carta de esta página, repite el total y, cuando el cliente confirma, el pedido aparece en Cocina.</p>
+        <div class="agc lk"><h3>Tu link de pedidos</h3><p>Ponelo en la bio de Instagram, en WhatsApp o en Google Maps. Tus clientes eligen <b>Llamar</b> o <b>Escribir</b> y el pedido entra acá.</p>
+          <p class="code url" id="ag-url"></p>
+          <div class="lkb"><button class="btn" id="ag-copy">Copiar link</button><a class="lka" id="ag-open" target="_blank" rel="noopener">Abrir</a><button id="ag-print">Imprimir QR</button></div>
+          <div class="qr" id="ag-qr" aria-label="Código QR del link"></div></div>
+        <div class="agc"><h3>Cómo funciona</h3><p>El cliente entra a tu link y elige llamar o escribir. El asistente atiende, toma el pedido con la carta de esta página, repite el total y, cuando el cliente confirma, el pedido aparece en Cocina.</p>
           <p>Código de tu negocio:</p><p class="code" id="ag-slug"></p><p>Si cambiás un precio o marcás algo agotado, el asistente lo sabe en la próxima llamada. No hace falta avisarle a nadie.</p></div>
         <div class="agc"><h3>Lo que sabe el asistente ahora</h3><pre id="ag-carta"></pre></div>
       </div>
@@ -164,6 +172,7 @@ main{padding:18px max(3vw,14px) 40px;max-width:1400px;margin:0 auto}
 <section class="login" id="v-none" hidden><div class="lbox"><div class="brand">aleph<b>ia</b> · pedidos</div><h1>Tu cuenta está lista</h1><p>Todavía no tiene un local asignado. Avisale a Alephia que ya creaste tu cuenta con <b id="none-mail"></b> y te lo activamos.</p><button id="none-out">Salir</button></div></section>
 <div class="toast" id="toast" role="status" hidden></div>
 
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
@@ -210,9 +219,9 @@ function renderAll(){renderCocina();renderCarta();renderLocal();renderAgente()}
 
 /* Cocina */
 async function loadPeds(){if(!neg)return;const d=new Date();d.setHours(0,0,0,0);
- const {data,error}=await sb.from('pedidos_telefono').select('id,creado,items,modo,direccion,nombre,pago,total,estado').eq('negocio_id',neg.id).gte('creado',d.toISOString()).order('id');
+ const {data,error}=await sb.from('pedidos_telefono').select('id,creado,items,modo,direccion,nombre,pago,total,estado,canal').eq('negocio_id',neg.id).gte('creado',d.toISOString()).order('id');
  if(error)return;const ids=new Set(data.map(x=>x.id));
- if(seen){const nuevos=data.filter(x=>!seen.has(x.id));if(nuevos.length){nuevos.forEach(x=>fresh.add(x.id));beep();if(tab!=='cocina')toast(`Entró ${nuevos.length===1?'un pedido nuevo':nuevos.length+' pedidos nuevos'} por teléfono`)}}
+ if(seen){const nuevos=data.filter(x=>!seen.has(x.id));if(nuevos.length){nuevos.forEach(x=>fresh.add(x.id));beep();if(tab!=='cocina')toast(`Entró ${nuevos.length===1?'un pedido nuevo':nuevos.length+' pedidos nuevos'}`)}}
  seen=ids;peds=data;renderCocina()}
 const COL=['Nuevos','En el horno','Listos'],NEXT=['Al horno','Listo',null];
 function renderCocina(){if(!neg)return;const act=peds.filter(p=>p.estado<3);
@@ -220,7 +229,7 @@ function renderCocina(){if(!neg)return;const act=peds.filter(p=>p.estado<3);
  const nNew=act.filter(p=>p.estado===0).length;$('t-new').hidden=!nNew;$('t-new').textContent=nNew;
  if(tab!=='cocina')return;
  $('cols').innerHTML=COL.map((h,i)=>{const L=act.filter(p=>p.estado===i);return `<div class="col c${i}"><h3>${h}<span class="num">${L.length}</span></h3>${L.length?L.map(p=>`<article class="tk ${fresh.has(p.id)?'fresh':''}"><div class="hd"><b>#${esc(p.id)}</b><small class="num">${hm(p.creado)} · ${hace(p.creado)}</small></div>
-  <div><span class="tag ${p.modo==='envio'?'env':'ret'}">${p.modo==='envio'?'Envío':'Retira'}</span> <span class="tag">📞 Asistente</span></div>
+  <div><span class="tag ${p.modo==='envio'?'env':'ret'}">${p.modo==='envio'?'Envío':'Retira'}</span> ${p.canal==='chat'?'<span class="tag chat">💬 Chat</span>':'<span class="tag">📞 Llamada</span>'}</div>
   <ul>${(Array.isArray(p.items)?p.items:[]).map(x=>`<li><b>${esc(x.cantidad)}×</b>${esc(x.nombre)}</li>`).join('')}</ul>
   <div class="meta">${esc(p.nombre)}${p.modo==='envio'?' · '+esc(p.direccion):''}<br>${esc(p.pago)} · <span class="num">${plata(p.total)}</span></div>
   <div class="acts">${i>0?`<button class="back" data-st="${esc(p.id)}" data-to="${i-1}" aria-label="Volver atrás">↩</button>`:''}<button class="go" data-st="${esc(p.id)}" data-to="${i+1}">${NEXT[i]||(p.modo==='envio'?'Despachado':'Entregado')}</button></div></article>`).join(''):'<div class="empty">Nada por acá</div>'}</div>`}).join('');fresh.clear()}
@@ -263,7 +272,11 @@ function cartaTexto(){const disp=prods.filter(p=>p.disponible),f=n=>Math.round(n
  const lin=p=>p.categoria==='pizza'&&p.precio_chica?`${p.nombre}: grande ${f(p.precio)}, chica ${f(p.precio_chica)}`:`${p.nombre}: ${f(p.precio)}`;
  const sec=(t,c,x='')=>{const L=disp.filter(p=>p.categoria===c);return L.length?`${t}${x}:\n`+L.map(p=>'- '+lin(p)).join('\n'):''};const ag=prods.filter(p=>!p.disponible).map(p=>p.nombre);
  return [`Negocio: ${neg.nombre}`,neg.horario?`Horario: ${neg.horario}`:'',`Demora: envío unos ${neg.demora_envio_min} minutos; retiro unos ${neg.demora_retiro_min} minutos.`,`Envío a domicilio: ${neg.costo_envio?f(neg.costo_envio)+' pesos':'sin cargo'}.`,`Formas de pago: ${neg.pagos.join(', ')}.`,sec('Pizzas','pizza'),sec('Empanadas','empanada',neg.precio_docena_empanadas?` (la docena sale ${f(neg.precio_docena_empanadas)})`:''),sec('Otros','otro'),sec('Bebidas','bebida'),ag.length?`Hoy NO hay (agotado): ${ag.join(', ')}.`:''].filter(Boolean).join('\n')}
-function renderAgente(){if(tab!=='agente'||!neg)return;$('ag-slug').textContent=neg.slug;$('ag-carta').textContent=cartaTexto()}
+const pubUrl=()=>(/alephia\.dev$/.test(location.hostname)||/vercel\.app$/.test(location.hostname)?location.origin:'https://alephia.dev')+'/p/'+neg.slug;
+function qrSvg(t){try{const q=qrcode(0,'M');q.addData(t);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){return ''}}
+function renderAgente(){if(tab!=='agente'||!neg)return;$('ag-slug').textContent=neg.slug;$('ag-carta').textContent=cartaTexto();const u=pubUrl();$('ag-url').textContent=u.replace(/^https:\/\//,'');$('ag-open').href=u;$('ag-qr').innerHTML=qrSvg(u)}
+$('ag-copy').onclick=async()=>{const u=pubUrl();try{await navigator.clipboard.writeText(u);toast('Link copiado')}catch(e){prompt('Copiá el link:',u)}};
+$('ag-print').onclick=()=>{const u=pubUrl(),w=window.open('','_blank');if(!w)return;w.document.write(`<!DOCTYPE html><meta charset="utf-8"><title>QR ${esc(neg.nombre)}</title><body style="font-family:system-ui,sans-serif;text-align:center;padding:40px"><h1 style="font-size:40px;margin:0 0 8px">${esc(neg.nombre)}</h1><p style="font-size:24px;margin:0 0 24px">Escaneá y hacé tu pedido<br>📞 Llamar · 💬 Escribir</p><div style="width:340px;margin:0 auto">${qrSvg(u)}</div><p style="font-size:18px;margin-top:20px">${esc(u.replace(/^https:\/\//,''))}</p><script>onload=()=>print()<\/script>`);w.document.close()};
 
 setInterval(()=>{if(tab==='cocina')renderCocina()},30000);
 sb.auth.getSession().then(({data})=>{user=data.session?.user||null;start()});
