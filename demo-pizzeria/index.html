@@ -146,8 +146,8 @@ const norm=s=>' '+String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''
 
 /* Menú de ejemplo */
 const P={
- muzza:{n:'Muzzarella',c:'pizza',p:[12500,9000],s:['muzzarella','mozzarella','muzarella','mozarella','muzza','muza','mozza','comun']},
- napo:{n:'Napolitana',c:'pizza',p:[14000,10000],s:['napolitana','napo']},
+ muzza:{n:'Muzzarella',c:'pizza',p:[12500,9000],s:['muzzarella','mozzarella','muzarella','mozarella','muzza','muza','mozza','musa','muzzarela','comun']},
+ napo:{n:'Napolitana',c:'pizza',p:[14000,10000],s:['napolitana','napo','napolitano']},
  fuga:{n:'Fugazzeta',c:'pizza',p:[14500,10500],s:['fugazzeta','fugazeta','fugaseta','fugasseta','fugazza']},
  espe:{n:'Especial',c:'pizza',p:[15500,11000],s:['especial','jamon y morrones','jamon y morron']},
  cala:{n:'Calabresa',c:'pizza',p:[15000,10800],s:['calabresa','longaniza']},
@@ -166,7 +166,7 @@ const P={
 const DOC=19000,ENVIO=1500;
 const SYN=Object.entries(P).flatMap(([id,o])=>o.s.map(s=>({id,s}))).sort((a,b)=>b.s.length-a.s.length);
 const NUM={un:1,una:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,veinte:20};
-function prep(t){t=norm(t);t=t.replace(/ dos docenas /g,' 24 ').replace(/ (una |1 )?docena y media /g,' 18 ').replace(/ media docena /g,' 6 ').replace(/ (una |1 )?docena /g,' 12 ');
+function prep(t){t=norm(t);t=t.replace(/ (empas|empanaditas|empanaditas) /g,' empanadas ').replace(/ (fuga|fugas) /g,' fugazzeta ').replace(/ (pizzas|pizza|pizzita|pizzitas) de (la )?casa /g,' especial ');t=t.replace(/ dos docenas /g,' 24 ').replace(/ (una |1 )?docena y media /g,' 18 ').replace(/ media docena /g,' 6 ').replace(/ (una |1 )?docena /g,' 12 ');
  t=t.replace(/ (un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte)(?= )/g,(m,w)=>' '+NUM[w]);return t}
 function parse(raw){let t=prep(raw);const found=[];let mask=t;
  SYN.forEach(({id,s})=>{const re=new RegExp(' '+s.replace(/ /g,' ')+'(s|es)?(?= )','g');let m;while((m=re.exec(mask))){found.push({id,pos:m.index,end:m.index+m[0].length});mask=mask.slice(0,m.index)+' '.repeat(m[0].length)+mask.slice(m.index+m[0].length);re.lastIndex=m.index+m[0].length}});
@@ -178,9 +178,11 @@ function parse(raw){let t=prep(raw);const found=[];let mask=t;
  if(hasEmp&&!items.some(x=>P[x.id].c==='emp')){const m=t.match(/ (\d{1,2}) (de )?empanada/);genEmp=m?+m[1]:12}
  if(hasPiz&&!items.some(x=>P[x.id].c==='pizza')){const m=t.match(/ (\d{1,2}) pizza/);genPiz=m?+m[1]:1}
  return {t,items,genEmp,genPiz}}
-const isYes=t=>/ (si|sii|dale|ok|okey|okay|confirmo|confirmalo|correcto|perfecto|exacto|joya|de una|bueno|listo|esta bien|ta bien|va|claro|obvio|eso) /.test(t)&&!/ no /.test(t);
-const isNo=t=>/ (no|nop|nada mas|eso es todo|eso seria todo|es todo|nada|eso nomas|nomas|ya esta|estaria|seria todo|eso solo) /.test(t);
-const isDone=t=>/ (nada mas|eso es todo|eso seria todo|es todo|eso nomas|nomas|ya esta|estaria|seria todo|eso solo|nada) /.test(t)||/^ no $/.test(t)||/^ no (gracias )?$/.test(t);
+const YES=' (si|sii|sip|sep|seh|claro|obvio|obvio que si|dale|dale dale|daale|ok|okey|okay|oka|confirmo|confirmalo|confirma|correcto|perfecto|exacto|joya|joyita|hoya|olla|lloya|de una|bueno|buenisimo|barbaro|genial|de diez|diez puntos|listo|esta bien|ta bien|re bien|va|vamos|mandale|metele|sale|eso|eso es|asi es|tal cual|todo bien|ponele|ahi va|de 10) ';
+const isYes=t=>new RegExp(YES).test(t)&&!/ (no|nono|nah|na) /.test(t);
+const DONE=' (nada mas|mas nada|eso es todo|eso seria todo|es todo|eso nomas|nomas|ya esta|estaria|estamos|seria todo|eso solo|nada|con eso|con eso esta|con eso estoy|con eso alcanza|con eso va|con eso andamos|ya fue|listo|eso solamente|solo eso|despues nada|nada mas gracias|no gracias|ya) ';
+const isNo=t=>/ (no|nop|nono|nah|na|naa|ni ahi|para nada|ni loco) /.test(t)||new RegExp(DONE).test(t);
+const isDone=t=>new RegExp(DONE).test(t)||/^ (no|nop|nah|na|naa)( gracias)? $/.test(t);
 
 /* Pedido */
 function lineTotal(c){const emp=c.filter(x=>P[x.id].c==='emp').reduce((a,x)=>a+x.q,0),empT=Math.floor(emp/12)*DOC+(emp%12)*1800;
@@ -211,15 +213,15 @@ function listen(){if(!call)return;renderTk();if(!recOk){status('Escribí tu resp
    rec.onstart=()=>{buf='';last='';if(call&&!speaking){tick();status('Te escucho… hablá tranquilo','on')}};
    rec.onresult=e=>{if(speaking||!call)return;let tmp='';for(let k=e.resultIndex;k<e.results.length;k++){const r=e.results[k];if(r.isFinal)buf+=' '+r[0].transcript;else tmp+=r[0].transcript}last=tmp;
     const show=(buf+' '+tmp).trim();if(show){if(!interimEl)interimEl=bubble('cli int','');interimEl.lastChild.textContent=show}
-    clearTimeout(quiet);quiet=setTimeout(flush,tmp?1300:900)};
+    clearTimeout(quiet);quiet=setTimeout(flush,tmp?1100:700)};
    rec.onerror=e=>{if(/not-allowed|service-not-allowed|audio-capture/.test(e.error)){recOk=false;$('mic').textContent='No hay acceso al micrófono acá: escribí lo que dirías. En el link de prueba podés hablarle.';status('Escribí tu respuesta abajo','on')}};
    rec.onend=()=>{if(buf||last){flush();return}if(interimEl){interimEl.remove();interimEl=null}if(call&&!speaking&&!call.busy&&recOk)setTimeout(()=>{if(call&&!speaking&&!call.busy)try{rec.start()}catch(er){}},80)}}
   rec.start()}catch(e){status('Te escucho…','on')}}
 function stopRec(){try{rec&&rec.abort()}catch(e){}}
 function hear(text){if(!call||!text.trim())return;clearTimeout(quiet);call.busy=true;stopRec();if(window.speechSynthesis)speechSynthesis.cancel();speaking=false;bubble('cli',text.trim());
- setTimeout(()=>{call.busy=false;const r=step(text);if(r)say(r.say,r.after)},450)}
+ setTimeout(()=>{call.busy=false;const r=step(text);if(r)say(r.say,r.after)},250)}
 
-function step(raw){const c=call,p=parse(raw),t=p.t;c.turns++;
+function step(raw){const c=call,p=parse(raw),t=p.t,tn=norm(raw);c.turns++;
  if(/ (hablar con|una persona|un humano|alguien|encargado|operador|atendeme vos) /.test(t))return {say:'Dale, te paso con alguien de la pizzería. Un segundito.',after:()=>hang('Llamada pasada a una persona del local')};
  if(/ (cuanto (sale|cuesta|esta|vale|salen|cuestan)|precio|a cuanto) /.test(t)&&p.items.length){const x=p.items[0],o=P[x.id];return {say:`La ${o.n.toLowerCase()} ${o.c==='pizza'?`grande sale ${money(o.p[0])} y la chica ${money(o.p[1])}`:`sale ${money(o.p[0])}`}${o.c==='emp'?`, y la docena ${money(DOC)}`:''}. ${ask(c)}`}}
  if(/ (que gustos|que tienen|que hay|que pizzas|menu|carta|que sabores|que empanadas) /.test(t))return {say:`Tenemos pizzas de muzzarella, napolitana, fugazzeta, especial, calabresa, cuatro quesos y rúcula con crudo. Empanadas de carne, pollo, jamón y queso, humita y caprese, a ${money(1800)} o ${money(DOC)} la docena. También fainá y bebidas. ${ask(c)}`};
@@ -233,23 +235,23 @@ function step(raw){const c=call,p=parse(raw),t=p.t;c.turns++;
    if(p.genEmp){c.pend=p.genEmp;return {say:s+`¿De qué gusto las ${p.genEmp} empanadas? Tenemos carne, pollo, jamón y queso, humita y caprese.`}}
    if(p.genPiz){c.pendPiz=p.genPiz;return {say:s+`¿De qué gusto la pizza? Tenemos muzzarella, napolitana, fugazzeta, especial, calabresa, cuatro quesos y rúcula con crudo.`}}
    return {say:s+'¿Algo más?'}}
-  if(c.cart.length&&(isDone(t)||isNo(t)))return nextQ(c,'');
+  if(c.cart.length&&(isDone(tn)||isNo(tn)))return nextQ(c,'');
   if(!c.cart.length&&/ (hola|buenas|buen dia|buenas noches|que tal) /.test(t))return {say:'¡Hola! ¿Qué te preparamos?'};
   return {say:c.cart.length?'Perdón, no te entendí. ¿Querés agregar algo más o eso es todo?':'Perdón, no te entendí. Podés pedirme pizzas, empanadas, fainá o bebidas. Por ejemplo: una muzza grande y una docena de empanadas.'}}
  if(c.stage==='mode'){
-  if(/ (envio|enviar|envia|enviame|mandar|manda|mandame|mandalo|traer|traen|traigan|delivery|domicilio|a mi casa|que me lo|lo traen) /.test(t)){c.mode='envio';return nextQ(c,'')}
-  if(/ (retiro|retirar|retira|paso|pasar|busco|buscar|buscarlo|voy|lo busco|lo paso) /.test(t)){c.mode='retiro';c.addr='';return nextQ(c,'Perfecto, para retirar. ')}
+  if(/ (envio|enviar|envia|enviame|enviamela|mandar|manda|mandame|mandala|mandalo|mandamela|mandamelo|traer|traen|traigan|traes|traela|traemela|traemelo|alcanzas|alcanzame|alcanzamela|delivery|deli|domicilio|a mi casa|a casa|que me lo|lo traen|me la traen|con envio) /.test(t)){c.mode='envio';return nextQ(c,'')}
+  if(/ (retiro|retirar|retira|paso|pasar|paso yo|busco|buscar|buscarla|buscarlo|voy|voy yo|lo busco|la busco|lo paso|la paso|me acerco|me arrimo|para llevar|take away) /.test(t)){c.mode='retiro';c.addr='';return nextQ(c,'Perfecto, para retirar. ')}
   return {say:'¿Te lo mandamos o pasás a buscarlo?'}}
- if(c.stage==='addr'){if(c.addrAsk){if(isYes(t)){c.addrAsk=false;c.addrOk=true;return nextQ(c,'')}c.addrAsk=false;if(isNo(t)&&t.split(' ').filter(Boolean).length<3)return {say:'Dale, decime de nuevo la dirección.'}}
+ if(c.stage==='addr'){if(c.addrAsk){if(isYes(tn)){c.addrAsk=false;c.addrOk=true;return nextQ(c,'')}c.addrAsk=false;if(isNo(tn)&&t.split(' ').filter(Boolean).length<3)return {say:'Dale, decime de nuevo la dirección.'}}
   let a=String(raw).trim().replace(/^(es |a |en |mandalo a |mandamelo a |la direccion es |mi direccion es |vivo en |a la calle |calle )+/i,'').replace(/[.。]+$/,'');a=a.charAt(0).toUpperCase()+a.slice(1);
   if(a.length<4||!/\d/.test(a))return {say:'¿Me decís la calle y la altura? Por ejemplo, Colón 1234.'};
   c.addr=a;c.addrOk=false;c.addrAsk=true;return {say:`${a}, ¿es correcto?`}}
  if(c.stage==='name'){let n=String(raw).trim().replace(/^(a nombre de |a nombre del |soy |me llamo |de |es |mi nombre es )+/i,'').replace(/[.,!¿?]/g,'').split(/\s+/).slice(0,3).join(' ');
   if(!n)return {say:'¿A nombre de quién lo anoto?'};c.name=n.split(' ').map(w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join(' ');return nextQ(c,`Gracias, ${c.name}. `)}
- if(c.stage==='pay'){let m=/ (efectivo|cash|plata|billete|contado) /.test(t)?'Efectivo':/ (transferencia|transfiero|transferir|alias|cbu) /.test(t)?'Transferencia':/ (mercado pago|mercadopago|mp|qr) /.test(t)?'Mercado Pago':/ (tarjeta|debito|credito|posnet) /.test(t)?'Tarjeta (posnet)':'';
+ if(c.stage==='pay'){let m=/ (efectivo|cash|plata|billete|billetes|contado|guita|en mano|cuando llega|al cadete|al delivery) /.test(t)?'Efectivo':/ (transferencia|transfe|transfiero|transferir|te transfiero|alias|cbu|por alias) /.test(t)?'Transferencia':/ (mercado pago|mercadopago|mercado|mp|qr|el qr|con el celu) /.test(t)?'Mercado Pago':/ (tarjeta|debito|credito|posnet) /.test(t)?'Tarjeta (posnet)':'';
   if(!m)return {say:'¿Pagás en efectivo, por transferencia o con Mercado Pago?'};c.pay=m;return nextQ(c,'')}
- if(c.stage==='confirm'){if(isYes(t)){c.stage='done';const o=commit(c);return {say:`¡Listo! Pedido número ${o.n} confirmado. ${c.mode==='envio'?'Te llega en unos 40 minutos.':'Te esperamos en unos 20 minutos.'} ¡Gracias, ${c.name}!`,after:()=>hang('Pedido confirmado y enviado a la cocina')}}
-  if(isNo(t)||/ (cambiar|cambia|agrega|agregame|saca|sumale|suma) /.test(t)){c.stage='items';if(p.items.length)return step(raw);return {say:'Dale, ¿qué querés cambiar o agregar?'}}
+ if(c.stage==='confirm'){if(isYes(tn)){c.stage='done';const o=commit(c);return {say:`¡Listo! Pedido número ${o.n} confirmado. ${c.mode==='envio'?'Te llega en unos 40 minutos.':'Te esperamos en unos 20 minutos.'} ¡Gracias, ${c.name}!`,after:()=>hang('Pedido confirmado y enviado a la cocina')}}
+  if(isNo(tn)||/ (cambiar|cambia|agrega|agregame|saca|sumale|suma) /.test(t)){c.stage='items';if(p.items.length)return step(raw);return {say:'Dale, ¿qué querés cambiar o agregar?'}}
   return {say:'¿Confirmo el pedido? Decime sí o no.'}}
  return null}
 function nextQ(c,pre){if(!c.mode){c.stage='mode';return {say:pre+'¿Es para enviar o pasás a retirar?'}}
