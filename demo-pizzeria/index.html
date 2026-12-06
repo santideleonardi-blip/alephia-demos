@@ -171,7 +171,7 @@ function prep(t){t=norm(t);t=t.replace(/ (empas|empanaditas|empanaditas) /g,' em
 function parse(raw){let t=prep(raw);const found=[];let mask=t;
  SYN.forEach(({id,s})=>{const re=new RegExp(' '+s.replace(/ /g,' ')+'(s|es)?(?= )','g');let m;while((m=re.exec(mask))){found.push({id,pos:m.index,end:m.index+m[0].length});mask=mask.slice(0,m.index)+' '.repeat(m[0].length)+mask.slice(m.index+m[0].length);re.lastIndex=m.index+m[0].length}});
  found.sort((a,b)=>a.pos-b.pos);
- const items=found.map((f,i)=>{const prevEnd=i?found[i-1].end:0,seg=t.slice(prevEnd,f.pos),nums=seg.match(/ (\d{1,2})(?= )/g),q=nums?+nums[nums.length-1]:1,nextPos=i<found.length-1?found[i+1].pos:t.length,win=t.slice(prevEnd,nextPos);
+ const items=found.map((f,i)=>{const prevEnd=i?found[i-1].end:0,seg=t.slice(prevEnd,f.pos+1),nums=seg.match(/ (\d{1,2})(?= )/g),q=nums?+nums[nums.length-1]:1,nextPos=i<found.length-1?found[i+1].pos:t.length,win=t.slice(prevEnd,nextPos);
   return {id:f.id,q:Math.max(1,Math.min(48,q)),big:P[f.id].c==='pizza'?!/ (chica|chicas|chiquita|individual|personal|mediana) /.test(win):true}});
  const hasEmp=/ empanada/.test(t),hasPiz=/ pizza/.test(t);
  let genEmp=0,genPiz=0;
@@ -219,9 +219,19 @@ function listen(){if(!call)return;renderTk();if(!recOk){status('Escribí tu resp
   rec.start()}catch(e){status('Te escucho…','on')}}
 function stopRec(){try{rec&&rec.abort()}catch(e){}}
 function hear(text){if(!call||!text.trim())return;clearTimeout(quiet);call.busy=true;stopRec();if(window.speechSynthesis)speechSynthesis.cancel();speaking=false;bubble('cli',text.trim());
- setTimeout(()=>{call.busy=false;const r=step(text);if(r)say(r.say,r.after)},250)}
+ setTimeout(()=>{if(!call)return;call.busy=false;const r=step(text);if(r&&r.ignore){const bs=$('chat').querySelectorAll('.b.cli');const lb=bs[bs.length-1];if(lb){lb.classList.add('int');lb.firstChild.textContent='Vos (en espera)'}listen();status('En espera… decime "listo" cuando quieras seguir','on');return}if(r)say(r.say,r.after);else listen()},250)}
 
+const HOLD=/ (esperame|espera|esperen|esperame un|aguantame|aguanta|aguarda|aguardame|bancame|banca|un minuto|un minutito|un segundo|un segundito|un momento|un momentito|un toque|dame un toque|pera|pere|para que (le |les )?pregunt\w*|ya te digo|dejame ver|deja que pregunto|ahi pregunto) /;
+const BACK=/ (listo|ya esta|ya estamos|ahi estoy|aca estoy|volvi|ahora si|estas ahi|hola|che|bueno|dale|perdon|disculpa|ya|seguimos|sigamos|sigo|ok|okey) /;
+const ORDERY=/ (\d{1,2}|quiero|queremos|quisiera|agrega|agregame|agregale|suma|sumale|sumame|ponele|poneme|tambien|anota|anotame) /;
+function holdOn(c){c.hold=true;c.holdAsked=false;clearTimeout(c.holdT);c.holdT=setTimeout(()=>{if(call===c&&c.hold&&!c.holdAsked){c.holdAsked=true;say('¿Seguís ahí? Tomate tu tiempo, cuando estés decime listo.')}},50000);renderTries()}
 function step(raw){const c=call,p=parse(raw),t=p.t,tn=norm(raw);c.turns++;
+ if(c.hold){const back=BACK.test(tn),ord=p.items.length&&(back||ORDERY.test(t));
+  if(!back&&!ord)return {ignore:true};
+  c.hold=false;clearTimeout(c.holdT);renderTries();
+  if(!ord)return {say:'¡Acá estoy! '+ask(c)};
+  const r=step(raw);if(r&&r.say)r.say='¡Acá estoy! '+r.say;return r}
+ if(HOLD.test(tn)&&!p.items.length){holdOn(c);status('En espera… decime "listo" cuando quieras seguir','on');return {say:'Dale, tranqui, te espero.'}}
  if(/ (hablar con|una persona|un humano|alguien|encargado|operador|atendeme vos) /.test(t))return {say:'Dale, te paso con alguien de la pizzería. Un segundito.',after:()=>hang('Llamada pasada a una persona del local')};
  if(/ (cuanto (sale|cuesta|esta|vale|salen|cuestan)|precio|a cuanto) /.test(t)&&p.items.length){const x=p.items[0],o=P[x.id];return {say:`La ${o.n.toLowerCase()} ${o.c==='pizza'?`grande sale ${money(o.p[0])} y la chica ${money(o.p[1])}`:`sale ${money(o.p[0])}`}${o.c==='emp'?`, y la docena ${money(DOC)}`:''}. ${ask(c)}`}}
  if(/ (que gustos|que tienen|que hay|que pizzas|menu|carta|que sabores|que empanadas) /.test(t))return {say:`Tenemos pizzas de muzzarella, napolitana, fugazzeta, especial, calabresa, cuatro quesos y rúcula con crudo. Empanadas de carne, pollo, jamón y queso, humita y caprese, a ${money(1800)} o ${money(DOC)} la docena. También fainá y bebidas. ${ask(c)}`};
@@ -269,13 +279,13 @@ function startCall(){if(call)return;$('chat').querySelectorAll('.b').forEach(b=>
  call={stage:'items',cart:[],turns:0,t0:Date.now(),mode:null,addr:'',name:'',pay:'',pend:0,pendPiz:0,busy:false};
  $('call').textContent='Colgar';$('call').classList.add('end');$('w-name').textContent='En llamada · 00:00';$('tries').hidden=false;renderTries();
  status('Llamando…','talk');renderKit();setTimeout(()=>say('¡Hola! Pizzería Lo de Tano, te atiende el asistente virtual. ¿Qué te preparamos?'),900)}
-function hang(msg){if(!call)return;const c=call;call=null;stopRec();if(window.speechSynthesis&&!msg)speechSynthesis.cancel();speaking=false;
+function hang(msg){if(!call)return;const c=call;call=null;clearTimeout(c.holdT);stopRec();if(window.speechSynthesis&&!msg)speechSynthesis.cancel();speaking=false;
  $('call').textContent='📞 Volver a llamar';$('call').classList.remove('end');$('w-name').textContent='351 555-0199';$('tries').hidden=true;status(msg||'Llamada terminada','');
  if(!msg&&c.cart.length&&c.stage!=='done')bubble('ia','(Cortaste antes de confirmar: el pedido no se mandó a la cocina.)');renderTk(c);renderKit()}
 $('call').onclick=()=>{if(call)hang();else{if(window.speechSynthesis){try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}}startCall()}};
 $('say').addEventListener('submit',e=>{e.preventDefault();const v=$('say-in').value.trim();if(!v)return;$('say-in').value='';if(!call){startCall();setTimeout(()=>hear(v),1600);return}hear(v)});
-const TRIES={items:['Una muzza grande y media docena de carne','Dos fugazzetas y una coca','¿Qué gustos tienen?','Eso es todo'],mode:['Para enviar','Paso a retirar'],addr:['Colón 1234','Sí'],name:['A nombre de Lucía'],pay:['Efectivo','Mercado Pago'],confirm:['Sí, confirmo','Agregame una fainá']};
-function renderTries(){if(!call)return;$('tries').innerHTML=(TRIES[call.stage]||[]).map(x=>`<button type="button" data-try="${esc(x)}">${esc(x)}</button>`).join('')}
+const TRIES={hold:['¿Vos qué querés?','Listo, ya está'],items:['Una muzza grande y media docena de carne','Esperame un minutito','¿Qué gustos tienen?','Eso es todo'],mode:['Para enviar','Paso a retirar'],addr:['Colón 1234','Sí'],name:['A nombre de Lucía'],pay:['Efectivo','Mercado Pago'],confirm:['Sí, confirmo','Agregame una fainá']};
+function renderTries(){if(!call)return;$('tries').innerHTML=(TRIES[call.hold?'hold':call.stage]||[]).map(x=>`<button type="button" data-try="${esc(x)}">${esc(x)}</button>`).join('')}
 $('tries').addEventListener('click',e=>{const b=e.target.closest('[data-try]');if(b)hear(b.dataset.try)});
 function renderTk(c){c=c||call;if(!c||!c.cart.length){$('tk').innerHTML='';renderTries();return}
  $('tk').innerHTML=`<h3>Tu pedido <span class="num">${money(lineTotal(c.cart)+(c.mode==='envio'?ENVIO:0))}</span></h3><ul>${c.cart.map(x=>`<li><span>${x.q}× ${esc(itName(x))}</span></li>`).join('')}${c.mode==='envio'?`<li><span>Envío</span><span class="num">${money(ENVIO)}</span></li>`:''}</ul>`;renderTries()}
