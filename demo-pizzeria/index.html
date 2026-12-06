@@ -67,7 +67,7 @@ h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
 .say{display:flex;gap:6px}.say input{flex:1;min-height:44px;border-radius:12px;border:0;padding:0 12px;font:16px Rubik,system-ui,sans-serif;background:#3a2219;color:#fbefe4}
 .say input::placeholder{color:#a88a7c}.say button{background:#f2b134;color:#2b1410}
 .mic{font-size:13px;color:#c3a596;text-align:center;margin:0}
-.tries[hidden]{display:none}.tries{display:flex;flex-wrap:wrap;gap:6px}.tries button{min-height:36px;font-size:13px;background:#3a2219;color:#f2d9b8;font-weight:500;padding:0 10px;border-radius:999px}
+.tries[hidden]{display:none}.real{background:#f2b134;color:#2b1410;border-radius:999px}.tries{display:flex;flex-wrap:wrap;gap:6px}.tries button{min-height:36px;font-size:13px;background:#3a2219;color:#f2d9b8;font-weight:500;padding:0 10px;border-radius:999px}
 </style>
 <main class="wrap">
   <section class="phone" aria-label="Teléfono: llamada a la pizzería">
@@ -81,6 +81,7 @@ h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
         <form class="say" id="say"><input id="say-in" placeholder="O escribí lo que dirías…" autocomplete="off" aria-label="Escribí lo que le dirías al asistente"><button>Enviar</button></form>
         <div class="tries" id="tries" hidden></div>
         <p class="mic" id="mic">Con micrófono, hablale directo. Si no, escribí.</p>
+        <button type="button" class="real" id="real">🤖 Probar con la IA real</button><p class="mic" id="real-n" hidden>Se abre el asistente de voz real abajo a la derecha. Tocá para hablar y hacé tu pedido: cuando lo confirmes, cae en la cocina con la etiqueta "Llamada real".</p>
       </div>
     </div>
   </section>
@@ -107,7 +108,7 @@ h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
 .ord.fresh{animation:in .6s ease}@keyframes in{from{transform:translateY(-8px);box-shadow:0 0 0 4px #f2b134}}
 .ord .hd{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.ord .hd b{font-size:20px}.ord .hd small{color:var(--soft);font-size:13px}
 .ord ul{margin:0;padding:0;list-style:none}.ord li b{color:var(--red)}
-.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 8px;background:#e8f5ec;color:var(--basil)}.tag.r{background:#fde4dd;color:var(--red)}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 8px;background:#e8f5ec;color:var(--basil)}.tag.r{background:#fde4dd;color:var(--red)}.tag.live{background:var(--red);color:#fff}
 .ord .meta{font-size:14px;color:var(--soft)}
 .ord button{background:var(--red);color:#fff;min-height:40px}
 .col.c2 .ord button{background:var(--basil)}
@@ -305,7 +306,7 @@ function simTick(){const now=Date.now();
  sims.forEach(s=>{if(now>=s.end){const o={n:++seq,t:now,...s.o,total:lineTotal(s.o.items)+(s.o.mode==='envio'?ENVIO:0),st:0};orders.unshift(o);sold+=o.total;fresh.add(o.n);s.gone=true;beep()}});
  sims=sims.filter(s=>!s.gone);
  if($('rush').checked&&sims.length<4&&Math.random()<(sims.length<2?.5:.22)){const dur=22000+Math.random()*26000;sims.push({id:now+Math.random(),t0:now,end:now+dur,o:rndOrder()})}
- orders.forEach(o=>{if(!o.mine&&o.st<2&&Math.random()<.05)o.st++});orders=orders.filter(o=>o.st<3).slice(0,30);
+ orders.forEach(o=>{if(!o.mine&&!o.real&&o.st<2&&Math.random()<.05)o.st++});orders=orders.filter(o=>o.st<3).slice(0,30);
  renderKit()}
 let actx=null;function beep(){try{if(!actx)return;const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,actx.currentTime);g.gain.exponentialRampToValueAtTime(.08,actx.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+.35);o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.4)}catch(e){}}
 document.addEventListener('pointerdown',()=>{if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}},{once:true});
@@ -318,10 +319,20 @@ function renderKit(){const now=Date.now(),act=sims.length+(call?1:0);
  $('lines').innerHTML=(call?`<div class="line me"><i>🗣️</i><div><b>Tu llamada</b><small>${['items','mode'].includes(call.stage)?'Tomando el pedido':call.stage==='addr'?'Pidiendo la dirección':call.stage==='name'?'Pidiendo el nombre':call.stage==='pay'?'Forma de pago':'Repitiendo el pedido'}</small></div><span class="tag">En vivo</span></div>`:'')+
   sims.map(s=>{const f=Math.min(1,(now-s.t0)/(s.end-s.t0));return `<div class="line"><i>📞</i><div><b>${esc(s.o.phone)}</b><small>${STEPS[Math.min(4,Math.floor(f*5))]} · ${Math.floor((now-s.t0)/1000)} s</small><div class="bar"><i style="width:${Math.round(f*100)}%"></i></div></div><span class="tag">Atendida</span></div>`}).join('')||
   '<div class="empty">No hay llamadas ahora. Prendé "Simular hora pico" o llamá vos.</div>';
- $('cols').innerHTML=COLS.map((h,i)=>{const L=orders.filter(o=>o.st===i);return `<div class="col c${i}"><h3>${h}<span class="num">${L.length}</span></h3>${L.length?L.map(o=>`<article class="ord ${fresh.has(o.n)?'fresh':''}"><div class="hd"><b>#${o.n}</b><small class="num">${hm(o.t)}</small></div><div><span class="tag">📞 Asistente</span> <span class="tag ${o.mode==='envio'?'r':''}">${o.mode==='envio'?'Envío':'Retira'}</span>${o.mine?' <span class="tag">Tu pedido</span>':''}</div><ul>${o.items.map(x=>`<li><b>${x.q}×</b> ${esc(itName(x))}</li>`).join('')}</ul><div class="meta">${esc(o.name)}${o.mode==='envio'?' · '+esc(o.addr):''}<br>${esc(o.pay)} · <span class="num">${money(o.total)}</span></div><button data-adv="${o.n}">${NEXT[i]}</button></article>`).join(''):'<div class="empty">Nada por acá</div>'}</div>`}).join('');
+ $('cols').innerHTML=COLS.map((h,i)=>{const L=orders.filter(o=>o.st===i);return `<div class="col c${i}"><h3>${h}<span class="num">${L.length}</span></h3>${L.length?L.map(o=>`<article class="ord ${fresh.has(o.n)?'fresh':''}"><div class="hd"><b>#${o.n}</b><small class="num">${hm(o.t)}</small></div><div>${o.real?'<span class="tag live">🤖 Llamada real con IA</span>':'<span class="tag">📞 Asistente</span>'} <span class="tag ${o.mode==='envio'?'r':''}">${o.mode==='envio'?'Envío':'Retira'}</span>${o.mine?' <span class="tag">Tu pedido</span>':''}</div><ul>${o.items.map(x=>`<li><b>${esc(x.cantidad||x.q)}×</b> ${esc(x.nombre||itName(x))}</li>`).join('')}</ul><div class="meta">${esc(o.name)}${o.mode==='envio'?' · '+esc(o.addr):''}<br>${esc(o.pay)} · <span class="num">${money(o.total)}</span></div><button data-adv="${o.n}">${NEXT[i]}</button></article>`).join(''):'<div class="empty">Nada por acá</div>'}</div>`}).join('');
  fresh.clear()}
-$('cols').addEventListener('click',e=>{const b=e.target.closest('[data-adv]');if(!b)return;const o=orders.find(x=>x.n===+b.dataset.adv);if(o){o.st++;orders=orders.filter(x=>x.st<3);renderKit()}});
+$('cols').addEventListener('click',e=>{const b=e.target.closest('[data-adv]');if(!b)return;const o=orders.find(x=>String(x.n)===b.dataset.adv);if(o){o.st++;orders=orders.filter(x=>x.st<3);renderKit()}});
 $('rush').addEventListener('change',renderKit);
+
+/* Pedidos reales que toma el agente de voz (ElevenLabs → Supabase) */
+const SB='https://xgawrnhjuuzzaqsiujdb.supabase.co',SBK='sb_publishable_v9qKPRFt9jINLdcuxBgMPA_oI2txgEz',seenReal=new Set();let realOk=true;
+async function pullReal(){if(!realOk)return;try{const since=new Date(Date.now()-12*3600e3).toISOString();
+ const r=await fetch(`${SB}/rest/v1/pedidos_telefono?select=id,creado,items,modo,direccion,nombre,pago,total&negocio=eq.lo-de-tano&creado=gte.${encodeURIComponent(since)}&order=id.desc&limit=20`,{headers:{apikey:SBK}});
+ if(!r.ok)throw 0;const L=await r.json();let nuevo=false;
+ L.reverse().forEach(x=>{if(seenReal.has(x.id))return;seenReal.add(x.id);const o={n:'IA-'+x.id,t:Date.parse(x.creado),items:Array.isArray(x.items)?x.items:[],mode:x.modo==='retiro'?'retiro':'envio',addr:String(x.direccion||''),name:String(x.nombre||''),pay:String(x.pago||''),total:+x.total||0,st:0,real:true};orders.unshift(o);sold+=o.total;fresh.add(o.n);nuevo=true});
+ if(nuevo){beep();renderKit()}}catch(e){realOk=false}}
+pullReal();setInterval(pullReal,4000);
+$('real').addEventListener('click',()=>{$('real-n').hidden=false;if(!document.querySelector('elevenlabs-convai')){const w=document.createElement('elevenlabs-convai');w.setAttribute('agent-id','agent_3501m96fr7jzfhab6f4njmem9r25');document.body.appendChild(w);const sc=document.createElement('script');sc.src='https://unpkg.com/@elevenlabs/convai-widget-embed';sc.async=true;document.body.appendChild(sc)}});
 
 /* Arranque: unos pedidos ya en la cocina */
 for(let i=0;i<4;i++){const o=rndOrder();orders.push({n:++seq,t:Date.now()-(i+1)*240000,...o,total:lineTotal(o.items)+(o.mode==='envio'?ENVIO:0),st:i<2?0:1})}
