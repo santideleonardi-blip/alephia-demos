@@ -608,7 +608,7 @@ textarea,select{font:inherit;font-size:16px;width:100%;border:1px solid var(--li
 .vsw button{background:transparent;font-weight:800;min-height:40px}
 .vsw button[aria-pressed=true]{background:#6b3a17;color:#fff7ec}
 .plano{position:relative;height:min(68vh,620px);min-height:380px;border-radius:20px;overflow:hidden;background:light-dark(#f7efe4,#21180f)}
-.plano[hidden]{display:none}
+.plano[hidden],.vsw[hidden]{display:none}
 .p3fl{position:absolute;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap}.p3fl[hidden]{display:none}
 .p3fl button{background:var(--bg);font-weight:800;min-height:40px;box-shadow:0 6px 16px -10px rgba(60,30,10,.6);display:inline-flex;gap:6px;align-items:center}.p3fl button[aria-pressed=true]{background:#6b3a17;color:#fff7ec}
 .p3fl i{font-style:normal;background:var(--red);color:#fff;border-radius:99px;min-width:22px;height:22px;display:grid;place-items:center;font-size:13px;padding:0 6px}
@@ -851,6 +851,10 @@ img.mini.ph{width:30px;height:30px;flex:none;border-radius:8px;object-fit:cover}
     <div class="pc"><h3>Pasos del pedido en el mostrador</h3>
       <p class="shint" style="margin:0">Si la moza lleva el pedido apenas sale, se puede saltear el paso "Listo".</p>
       <div class="seg" id="cf-steps"></div>
+    </div>
+    <div class="pc"><h3>Plano 3D del salón</h3>
+      <p class="shint" style="margin:0">Con el plano prendido, el mostrador ve las mesas en una maqueta 3D del local y vos armás cada salón en la pestaña Salón. Apagado, el mostrador ve la lista de mesas de siempre.</p>
+      <div class="seg" id="cf-p3"></div>
     </div>
     <div class="pc"><h3>Recordatorios</h3>
       <p class="shint" style="margin:0">El mostrador vuelve a sonar si algo lleva más de estos minutos sin moverse.</p>
@@ -1133,7 +1137,7 @@ function perRange(){const dom=new Date().getDate();return{hoy:[0,0],ayer:[1,1],s
 function stats(O){const done=O.filter(o=>o.done),rev=O.reduce((s,o)=>s+total(o),0);return{n:O.length,rev,tk:O.length?rev/O.length:0,avg:done.length?done.reduce((s,o)=>s+(o.done-o.t),0)/done.length/60000:0}}
 function delta(a,b,lessIsBetter){if(!b)return'';const pc=Math.round((a-b)/b*100);if(!pc)return`<small class="dlt">= ${PER[dPer][1]}</small>`;const good=lessIsBetter?pc<0:pc>0;
  return`<small class="dlt ${good?'up':'dn'}">${pc>0?'+':''}${pc}% ${PER[dPer][1]}</small>`}
-function renderCfg(){$('#cf-steps').innerHTML=[[4,'Nuevo → Preparando → Listo → Entregado'],[3,'Nuevo → Preparando → Entregado']].map(([v,l])=>`<button data-cs="${v}" aria-pressed="${cfgv('steps')===v}">${l}</button>`).join('');
+function renderCfg(){$('#cf-p3').innerHTML=[[1,'Prendido'],[0,'Apagado']].map(([v,l])=>`<button data-cp3="${v}" aria-pressed="${+p3On()===v}">${l}</button>`).join('');$('#cf-steps').innerHTML=[[4,'Nuevo → Preparando → Listo → Entregado'],[3,'Nuevo → Preparando → Entregado']].map(([v,l])=>`<button data-cs="${v}" aria-pressed="${cfgv('steps')===v}">${l}</button>`).join('');
  $('#cf-print').innerHTML=[[true,'Imprimir apenas entra el pedido'],[false,'Solo cuando la pidan']].map(([v,l])=>`<button data-cpr="${v}" aria-pressed="${cfgv('autoPrint')===v}">${l}</button>`).join('');
  ['tNew','tPrep','tCall'].forEach(k=>{const i=$('#cf-'+k);if(document.activeElement!==i)i.value=cfgv(k)});$('#cf-pay').innerHTML=PAYS.map(x=>`<button data-cp="${x}" aria-pressed="${prov()===x}">${x==='Ninguna'?'No cobrar desde la mesa':x}</button>`).join('');
  $('#cf-pay-n').textContent=online()?`Los clientes ven "Pagar con ${prov()}" al pedir la cuenta.`:'Los clientes piden la cuenta desde la carta y cobra la moza.'}
@@ -1322,6 +1326,7 @@ $('#me').addEventListener('click',e=>{const h=e.target.closest('[data-hide]'),a=
   S.menu.added.push({id:'m'+(++S.seq),cat:MENU0[ci].c,n,d,p:pr,img:$('#na-i-'+ci).value});logAdd('carta',`Agregó a la carta: ${n} a ${money(pr)}`);applyMenu();save();render();renderMenuEd(true);flash(ci,'Agregado a la carta')}});
 $('#d-suc').addEventListener('click',e=>{const b=e.target.closest('[data-fs]');if(b){dSuc=b.dataset.fs;renderOwner()}});
 $('#d-per').addEventListener('click',e=>{const b=e.target.closest('[data-fp]');if(b){dPer=b.dataset.fp;renderOwner()}});
+$('#cf-p3').addEventListener('click',e=>{const b=e.target.closest('[data-cp3]');if(!b)return;S.cfg=S.cfg||{};S.cfg.p3=b.dataset.cp3==='1';logAdd('ajustes','Plano 3D del salón: '+(S.cfg.p3?'prendido':'apagado'));save();render()});
 $('#cf-steps').addEventListener('click',e=>{const b=e.target.closest('[data-cs]');if(!b)return;S.cfg=S.cfg||{};S.cfg.steps=+b.dataset.cs;logAdd('ajustes','Pasos del pedido: '+b.textContent);save();render()});
 $('#cf-print').addEventListener('click',e=>{const b=e.target.closest('[data-cpr]');if(!b)return;S.cfg=S.cfg||{};S.cfg.autoPrint=b.dataset.cpr==='true';logAdd('ajustes','Comanda impresa: '+b.textContent);save();render()});
 $('#d-cfg').addEventListener('change',e=>{const i=e.target.closest('[data-cf]');if(!i)return;const v=Math.round(+i.value);if(v>=1&&v<=90){S.cfg=S.cfg||{};S.cfg[i.dataset.cf]=v;logAdd('ajustes',`Recordatorio "${i.closest('.cfn').querySelector('label').textContent}": ${v} min`);save()}i.blur();render()});
@@ -1626,12 +1631,13 @@ function p3Make(cv,box,o){
 
 /* Mostrador → Mesas → Plano 3D */
 var P3M=null,P3F=false,p3Fl=0;
-function p3Vw(){document.querySelectorAll('[data-vw]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.vw===vw));$('#plano').hidden=vw!=='3d';$('#tables').hidden=vw==='3d'}
+function p3On(){return !(S&&S.cfg&&S.cfg.p3===false)}
+function p3Vw(){const on=p3On(),v=on?vw:'lista';$('.vsw').hidden=!on;document.querySelectorAll('[data-vw]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.vw===v));$('#plano').hidden=v!=='3d';$('#tables').hidden=v==='3d'}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-vw]');if(!b)return;vw=b.dataset.vw;try{localStorage.setItem('hornada-vw',vw)}catch(er){}p3Vw();renderTables()});
 function p3Floors(){const L=salOf(filter),el=$('#p3fl');if(p3Fl>=L.floors.length)p3Fl=0;if(L.floors.length<2){el.hidden=true;return}el.hidden=false;
  el.innerHTML=L.floors.map((f,i)=>{const al=f.tables.filter(t=>tableState(t.n).st>=3).length;return `<button data-p3f="${i}" aria-pressed="${i===p3Fl}">${FLN[i]||'Piso '+i}${al?`<i>${al}</i>`:''}</button>`}).join('')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-p3f]');if(!b)return;p3Fl=+b.dataset.p3f;p3Floors();if(P3M)P3M.update()});
-function p3Show(){if(!P3COL)return;p3Vw();if(vw!=='3d')return;p3Floors();if(P3M){P3M.update();return}if(P3F)return;
+function p3Show(){if(!P3COL)return;p3Vw();if(vw!=='3d'||!p3On())return;p3Floors();if(P3M){P3M.update();return}if(P3F)return;
  p3Lib(ok=>{if(P3M)return;if(!ok){P3F=true;$('#pload').textContent='No se pudo cargar el plano 3D en este dispositivo. Usá la vista Lista.';vw='lista';p3Vw();return}
   try{P3M=p3Make($('#p3d'),$('#plano'),{lay:()=>({L:salOf(filter),f:p3Fl}),st:n=>tableState(n).st,click:n=>{mdet=n;mdPm='Efectivo';renderDet();$('#mdet').hidden=false}});$('#pload').hidden=true}
   catch(er){P3F=true;$('#pload').textContent='No se pudo mostrar el plano 3D en este dispositivo. Usá la vista Lista.'}})}
@@ -1688,7 +1694,7 @@ function salRender(){if(!slL)slL=salOf(slSuc);if(slF>=slL.floors.length)slF=0;
  if(!SL3)p3Lib(ok=>{if(SL3)return;if(!ok){$('#sl-load').textContent='No se pudo cargar la vista 3D en este dispositivo.';return}
   try{SL3=p3Make($('#sl-3d'),$('#sl-box'),{lay:()=>({L:slL||salOf(slSuc),f:slF}),st:n=>stOf(slSuc,n),click:n=>{const i=salFl().tables.findIndex(t=>t.n===n);if(i>=0){slSel='t:'+i;salSide();salSvg()}}});$('#sl-load').hidden=true}catch(er){$('#sl-load').textContent='No se pudo mostrar la vista 3D en este dispositivo.'}});
  else SL3.update()}
-function salTick(){if(!P3COL||!slL||$('#d-sal').hidden)return;if(SL3)SL3.update();salLive()}
+function salTick(){{const tb=document.querySelector('[data-dt="sal"]');if(tb)tb.hidden=!p3On()}if(!P3COL||!slL||$('#d-sal').hidden)return;if(SL3)SL3.update();salLive()}
 {const svg=$('#sl-svg'),pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())},sn=v=>Math.round(v*5)/5;
  svg.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-si]');slSel=g?g.dataset.si:null;
   if(g){e.preventDefault();const p=pt(e),ob=salObj(slSel);slDrag={dx:ob?ob.x-p.x:0,dz:ob?ob.z-p.y:0,moved:false};svg.setPointerCapture(e.pointerId)}
