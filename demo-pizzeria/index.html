@@ -203,16 +203,20 @@ function say(text,after){if(!call)return;bubble('ia',text);status('El asistente 
  if(window.speechSynthesis&&voice!==undefined){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);if(voice)u.voice=voice;u.lang=voice?voice.lang:'es-AR';u.rate=1.07;u.onend=done;u.onerror=done;speaking=true;speechSynthesis.speak(u);
    setTimeout(()=>{if(speaking&&!speechSynthesis.speaking)done()},1500+text.length*90);return}catch(e){}}
  setTimeout(done,350)}
+let buf='',last='',quiet=null;
+function tick(){try{if(!actx)return;const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=1320;g.gain.setValueAtTime(.0001,actx.currentTime);g.gain.exponentialRampToValueAtTime(.05,actx.currentTime+.01);g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+.09);o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.1)}catch(e){}}
+function flush(){clearTimeout(quiet);const txt=(buf+' '+last).replace(/\s+/g,' ').trim();buf='';last='';if(interimEl){interimEl.remove();interimEl=null}if(txt&&call&&!speaking){try{rec.abort()}catch(er){}hear(txt)}}
 function listen(){if(!call)return;renderTk();if(!recOk){status('Escribí tu respuesta abajo','on');return}
- try{if(!rec){rec=new REC();rec.lang='es-AR';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
-   rec.onresult=e=>{let fin='',tmp='';for(const r of e.results){if(r.isFinal)fin+=r[0].transcript;else tmp+=r[0].transcript}
-    if(tmp){if(!interimEl)interimEl=bubble('cli int','');interimEl.lastChild.textContent=tmp}
-    if(fin){if(interimEl){interimEl.remove();interimEl=null}try{rec.abort()}catch(er){}hear(fin)}};
+ try{if(!rec){rec=new REC();rec.lang='es-AR';rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=1;
+   rec.onstart=()=>{buf='';last='';if(call&&!speaking){tick();status('Te escucho… hablá tranquilo','on')}};
+   rec.onresult=e=>{if(speaking||!call)return;let tmp='';for(let k=e.resultIndex;k<e.results.length;k++){const r=e.results[k];if(r.isFinal)buf+=' '+r[0].transcript;else tmp+=r[0].transcript}last=tmp;
+    const show=(buf+' '+tmp).trim();if(show){if(!interimEl)interimEl=bubble('cli int','');interimEl.lastChild.textContent=show}
+    clearTimeout(quiet);quiet=setTimeout(flush,tmp?1300:900)};
    rec.onerror=e=>{if(/not-allowed|service-not-allowed|audio-capture/.test(e.error)){recOk=false;$('mic').textContent='No hay acceso al micrófono acá: escribí lo que dirías. En el link de prueba podés hablarle.';status('Escribí tu respuesta abajo','on')}};
-   rec.onend=()=>{if(interimEl){interimEl.remove();interimEl=null}if(call&&!speaking&&!call.busy&&recOk)setTimeout(()=>{if(call&&!speaking&&!call.busy)try{rec.start()}catch(er){}},250)}}
-  rec.start();status('Te escucho… hablá tranquilo','on')}catch(e){status('Te escucho…','on')}}
+   rec.onend=()=>{if(buf||last){flush();return}if(interimEl){interimEl.remove();interimEl=null}if(call&&!speaking&&!call.busy&&recOk)setTimeout(()=>{if(call&&!speaking&&!call.busy)try{rec.start()}catch(er){}},80)}}
+  rec.start()}catch(e){status('Te escucho…','on')}}
 function stopRec(){try{rec&&rec.abort()}catch(e){}}
-function hear(text){if(!call||!text.trim())return;call.busy=true;stopRec();if(window.speechSynthesis)speechSynthesis.cancel();speaking=false;bubble('cli',text.trim());
+function hear(text){if(!call||!text.trim())return;clearTimeout(quiet);call.busy=true;stopRec();if(window.speechSynthesis)speechSynthesis.cancel();speaking=false;bubble('cli',text.trim());
  setTimeout(()=>{call.busy=false;const r=step(text);if(r)say(r.say,r.after)},450)}
 
 function step(raw){const c=call,p=parse(raw),t=p.t;c.turns++;
