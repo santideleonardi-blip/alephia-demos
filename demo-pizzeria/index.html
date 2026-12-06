@@ -63,7 +63,7 @@ h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
 .tk ul{margin:0;padding:0;list-style:none}.tk li{display:flex;justify-content:space-between;gap:8px}
 .tk:empty{display:none}
 .ctl{display:grid;gap:8px}
-.call{background:#2fae62;color:#fff;font-size:18px;min-height:56px;border-radius:999px}.call.end{background:var(--red)}
+.call{background:#2fae62;color:#fff;font-size:18px;min-height:56px;border-radius:999px}.call.alt{background:#3a2219;color:#f2d9b8;font-size:15px;min-height:46px}.call.end{background:var(--red);color:#fff}
 .say{display:flex;gap:6px}.say input{flex:1;min-height:44px;border-radius:12px;border:0;padding:0 12px;font:16px Rubik,system-ui,sans-serif;background:#3a2219;color:#fbefe4}
 .say input::placeholder{color:#a88a7c}.say button{background:#f2b134;color:#2b1410}
 .mic{font-size:13px;color:#c3a596;text-align:center;margin:0}
@@ -74,14 +74,15 @@ h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
     <div class="scr">
       <div class="who"><small id="w-sub">Pizzería Lo de Tano</small><b id="w-name">351 555-0199</b></div>
       <div class="st" aria-live="polite"><i class="dot" id="dot"></i><span id="st">Tocá "Llamar" para pedir como por teléfono</span></div>
-      <div class="chat" id="chat" aria-live="polite"><p class="idle" id="idle">Hablá como le hablarías a la pizzería: "Hola, quería una muzza grande y media docena de empanadas de carne, para enviar".</p></div>
+      <div class="chat" id="chat" aria-live="polite"><p class="idle" id="idle">Llamá y pedí como siempre: "Hola, quería una muzza grande y media docena de empanadas de carne, para enviar". El asistente te toma el pedido y lo manda a la cocina.</p></div>
       <div class="tk" id="tk"></div>
       <div class="ctl">
-        <button class="call" id="call">📞 Llamar a la pizzería</button>
+        <button type="button" class="call" id="real">📞 Llamar a la pizzería (IA real)</button>
+        <p class="mic" id="real-n" hidden>Se abre el asistente abajo a la derecha: tocá el botón para hablar y pedí como por teléfono. Cuando confirmes, tu pedido aparece en la cocina con la etiqueta "Llamada real". Es una prueba: no uses datos reales.</p>
+        <button class="call alt" id="call">💬 Probar escribiendo (sin micrófono)</button>
         <form class="say" id="say"><input id="say-in" placeholder="O escribí lo que dirías…" autocomplete="off" aria-label="Escribí lo que le dirías al asistente"><button>Enviar</button></form>
         <div class="tries" id="tries" hidden></div>
-        <p class="mic" id="mic">Con micrófono, hablale directo. Si no, escribí.</p>
-        <button type="button" class="real" id="real">🤖 Probar con la IA real</button><p class="mic" id="real-n" hidden>Se abre el asistente de voz real abajo a la derecha. Tocá para hablar y hacé tu pedido: cuando lo confirmes, cae en la cocina con la etiqueta "Llamada real".</p>
+        <p class="mic" id="mic">Sin micrófono: escribí lo que le dirías y tocá Enviar.</p>
       </div>
     </div>
   </section>
@@ -134,7 +135,8 @@ h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
       <li>El asistente atiende al toque, toma el pedido, la dirección y la forma de pago, y repite el pedido para confirmar.</li>
       <li>El pedido cae en esta pantalla con todo anotado. Si el cliente pide hablar con alguien, te pasa la llamada.</li>
       <li>Atiende muchas llamadas a la vez: en hora pico no se pierde ninguna.</li>
-    </ol><p class="sample" style="text-align:left;margin:10px 0 0">Esta demo usa la voz y el reconocimiento del navegador con respuestas programadas. La versión real usa IA de voz, entiende cualquier forma de pedir y atiende desde el número de la pizzería.</p></div>
+      <li>El dueño cambia precios y marca agotados desde su panel, y el asistente lo sabe en la próxima llamada.</li>
+    </ol><p class="sample" style="text-align:left;margin:10px 0 0">El botón "Llamar a la pizzería" usa el asistente real con IA. "Probar escribiendo" es una versión simplificada para quien no tiene micrófono. En una pizzería real, el asistente atiende desde su número de siempre.</p></div>
   </section>
 </main>
 
@@ -281,7 +283,7 @@ function startCall(){if(call)return;$('chat').querySelectorAll('.b').forEach(b=>
  $('call').textContent='Colgar';$('call').classList.add('end');$('w-name').textContent='En llamada · 00:00';$('tries').hidden=false;renderTries();
  status('Llamando…','talk');renderKit();setTimeout(()=>say('¡Hola! Pizzería Lo de Tano, te atiende el asistente virtual. ¿Qué te preparamos?'),900)}
 function hang(msg){if(!call)return;const c=call;call=null;clearTimeout(c.holdT);stopRec();if(window.speechSynthesis&&!msg)speechSynthesis.cancel();speaking=false;
- $('call').textContent='📞 Volver a llamar';$('call').classList.remove('end');$('w-name').textContent='351 555-0199';$('tries').hidden=true;status(msg||'Llamada terminada','');
+ $('call').textContent='💬 Probar escribiendo de nuevo';$('call').classList.remove('end');$('w-name').textContent='351 555-0199';$('tries').hidden=true;status(msg||'Llamada terminada','');
  if(!msg&&c.cart.length&&c.stage!=='done')bubble('ia','(Cortaste antes de confirmar: el pedido no se mandó a la cocina.)');renderTk(c);renderKit()}
 $('call').onclick=()=>{if(call)hang();else{if(window.speechSynthesis){try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}}startCall()}};
 $('say').addEventListener('submit',e=>{e.preventDefault();const v=$('say-in').value.trim();if(!v)return;$('say-in').value='';if(!call){startCall();setTimeout(()=>hear(v),1600);return}hear(v)});
@@ -332,7 +334,7 @@ async function pullReal(){if(!realOk)return;try{const since=new Date(Date.now()-
  L.reverse().forEach(x=>{if(seenReal.has(x.id))return;seenReal.add(x.id);const o={n:'IA-'+x.id,t:Date.parse(x.creado),items:Array.isArray(x.items)?x.items:[],mode:x.modo==='retiro'?'retiro':'envio',addr:String(x.direccion||''),name:String(x.nombre||''),pay:String(x.pago||''),total:+x.total||0,st:0,real:true};orders.unshift(o);sold+=o.total;fresh.add(o.n);nuevo=true});
  if(nuevo){beep();renderKit()}}catch(e){realOk=false}}
 pullReal();setInterval(pullReal,4000);
-$('real').addEventListener('click',()=>{$('real-n').hidden=false;if(!document.querySelector('elevenlabs-convai')){const w=document.createElement('elevenlabs-convai');w.setAttribute('agent-id','agent_3501m96fr7jzfhab6f4njmem9r25');document.body.appendChild(w);const sc=document.createElement('script');sc.src='https://unpkg.com/@elevenlabs/convai-widget-embed';sc.async=true;document.body.appendChild(sc)}});
+$('real').addEventListener('click',()=>{$('real-n').hidden=false;$('real').textContent='📞 El asistente está abajo a la derecha';if(!document.querySelector('elevenlabs-convai')){const w=document.createElement('elevenlabs-convai');w.setAttribute('agent-id','agent_3501m96fr7jzfhab6f4njmem9r25');w.setAttribute('dynamic-variables',JSON.stringify({negocio:'lo-de-tano'}));document.body.appendChild(w);const sc=document.createElement('script');sc.src='https://unpkg.com/@elevenlabs/convai-widget-embed';sc.async=true;document.body.appendChild(sc)}});
 
 /* Arranque: unos pedidos ya en la cocina */
 for(let i=0;i<4;i++){const o=rndOrder();orders.push({n:++seq,t:Date.now()-(i+1)*240000,...o,total:lineTotal(o.items)+(o.mode==='envio'?ENVIO:0),st:i<2?0:1})}
