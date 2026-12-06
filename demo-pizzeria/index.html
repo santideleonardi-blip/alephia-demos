@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pedidos por teléfono con IA · Alephia</title>
+<meta name="description" content="Demo: un asistente con IA atiende el teléfono de la pizzería, toma el pedido y lo manda a la cocina. Atiende varias llamadas a la vez.">
+<meta name="alephia:nombre" content="Pedidos por teléfono con IA">
+<meta name="alephia:rubro" content="Gastronomía · Pizzerías y rotiserías">
+<meta name="alephia:descripcion" content="Un asistente atiende el teléfono, toma el pedido y lo manda a la cocina. Atiende varias llamadas a la vez, nadie espera.">
+<meta name="alephia:color" content="#C8321F">
+<meta name="alephia:orden" content="4">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: de barrio, cálida y rápida, como la pizzería de la esquina un viernes a la noche
+   IDEA: el teléfono del mostrador y la comanda de la cocina, uno al lado del otro
+   PICTURE: el celular en llamada con la charla en vivo, y la cocina recibiendo los pedidos
+   COLOUR and TYPE: rojo tomate dominante, crema muzzarella de apoyo, verde albahaca de acento; Rubik
+   LAYOUT: barra roja; teléfono a la izquierda, cocina a la derecha; en celular, uno abajo del otro */
+:root{color-scheme:light dark;--bg:light-dark(#fffaf0,#1b0f0c);--ink:light-dark(#2b1410,#fbefe4);--soft:light-dark(#7d5b4f,#c3a596);--red:#c8321f;--cream:light-dark(#fff1d6,#2c1a14);--card:light-dark(#ffffff,#24150f);--line:light-dark(#f0dcc0,#3d261d);--basil:#2f7d4f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:0 16px;color:inherit;background:var(--cream);font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid #f2b134;outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--red);color:#fff6ea;padding:14px max(4vw,16px);display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}
+.brand{display:flex;gap:12px;align-items:center}.brand b{font-size:22px;font-weight:800;display:block;line-height:1.1}.brand small{font-size:13px;opacity:.85}
+.logo{width:42px;height:42px;flex:none}
+.top p{margin:0;font-size:15px;max-width:520px;opacity:.95}
+.sample{font-size:13px;color:var(--soft);text-align:center;margin:10px 16px 0}
+</style>
+<header class="top">
+  <div class="brand"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#f2b134"/><path d="M24 4a20 20 0 0 1 17.3 10L24 24z" fill="#fff1d6"/><circle cx="17" cy="20" r="3.2" fill="#c8321f"/><circle cx="29" cy="31" r="3.2" fill="#c8321f"/><circle cx="16" cy="32" r="2.6" fill="#c8321f"/><circle cx="31" cy="12" r="2" fill="#c8321f"/><path d="M33 22c2-1 4 0 4 2" stroke="#2f7d4f" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+    <div><b>Pizzería Lo de Tano</b><small>Demo de pedidos por teléfono · hecha por Alephia</small></div></div>
+  <p>Un asistente atiende el teléfono, toma el pedido y lo manda directo a la cocina. Atiende varias llamadas a la vez: nadie escucha ocupado.</p>
+</header>
+<p class="sample">Pizzería, menú, precios y llamadas de ejemplo.</p>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:22px;padding:18px max(4vw,16px) 30px;max-width:1320px;margin:0 auto;align-items:start}
+.phone{background:#1d1210;color:#fbefe4;border-radius:36px;padding:14px;box-shadow:0 30px 60px -30px rgba(80,20,10,.55);position:sticky;top:12px}
+.scr{background:linear-gradient(#2a1813,#1d1210);border-radius:26px;padding:18px 16px;display:grid;gap:12px;min-height:600px;grid-template-rows:auto auto 1fr auto auto}
+.who{text-align:center}.who small{display:block;color:#c3a596;font-size:13px}.who b{font-size:22px}
+.st{display:flex;justify-content:center;gap:8px;align-items:center;font-size:15px;color:#f2d9b8;min-height:24px}
+.dot{width:10px;height:10px;border-radius:50%;background:#7d5b4f}.dot.on{background:#3ecf7a;animation:pl 1.2s infinite}.dot.talk{background:#f2b134;animation:pl .6s infinite}
+@keyframes pl{50%{opacity:.35}}
+.chat{overflow:auto;display:flex;flex-direction:column;gap:8px;max-height:330px;min-height:220px;padding:2px 2px 6px;scroll-behavior:smooth}
+.b{max-width:86%;padding:9px 12px;border-radius:16px;font-size:15px;line-height:1.4}
+.b.ia{background:#3a2219;align-self:flex-start;border-bottom-left-radius:4px}.b.cli{background:#f2b134;color:#2b1410;align-self:flex-end;border-bottom-right-radius:4px}
+.b.int{opacity:.6;font-style:italic}
+.b small{display:block;font-size:12px;opacity:.7;margin-bottom:2px}
+.idle{margin:auto;text-align:center;color:#c3a596;font-size:15px;max-width:280px}
+.tk{background:#fff6ea;color:#2b1410;border-radius:14px;padding:10px 12px;font-size:14px}
+.tk h3{font-size:14px;margin-bottom:4px;display:flex;justify-content:space-between}
+.tk ul{margin:0;padding:0;list-style:none}.tk li{display:flex;justify-content:space-between;gap:8px}
+.tk:empty{display:none}
+.ctl{display:grid;gap:8px}
+.call{background:#2fae62;color:#fff;font-size:18px;min-height:56px;border-radius:999px}.call.end{background:var(--red)}
+.say{display:flex;gap:6px}.say input{flex:1;min-height:44px;border-radius:12px;border:0;padding:0 12px;font:16px Rubik,system-ui,sans-serif;background:#3a2219;color:#fbefe4}
+.say input::placeholder{color:#a88a7c}.say button{background:#f2b134;color:#2b1410}
+.mic{font-size:13px;color:#c3a596;text-align:center;margin:0}
+.tries[hidden]{display:none}.tries{display:flex;flex-wrap:wrap;gap:6px}.tries button{min-height:36px;font-size:13px;background:#3a2219;color:#f2d9b8;font-weight:500;padding:0 10px;border-radius:999px}
+</style>
+<main class="wrap">
+  <section class="phone" aria-label="Teléfono: llamada a la pizzería">
+    <div class="scr">
+      <div class="who"><small id="w-sub">Pizzería Lo de Tano</small><b id="w-name">351 555-0199</b></div>
+      <div class="st" aria-live="polite"><i class="dot" id="dot"></i><span id="st">Tocá "Llamar" para pedir como por teléfono</span></div>
+      <div class="chat" id="chat" aria-live="polite"><p class="idle" id="idle">Hablá como le hablarías a la pizzería: "Hola, quería una muzza grande y media docena de empanadas de carne, para enviar".</p></div>
+      <div class="tk" id="tk"></div>
+      <div class="ctl">
+        <button class="call" id="call">📞 Llamar a la pizzería</button>
+        <form class="say" id="say"><input id="say-in" placeholder="O escribí lo que dirías…" autocomplete="off" aria-label="Escribí lo que le dirías al asistente"><button>Enviar</button></form>
+        <div class="tries" id="tries" hidden></div>
+        <p class="mic" id="mic">Con micrófono, hablale directo. Si no, escribí.</p>
+      </div>
+    </div>
+  </section>
+
+<style>
+.kit{display:grid;gap:16px}
+.kh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:end}
+.kh h2{font-size:clamp(28px,3.4vw,40px);font-weight:800}
+.kh p{margin:4px 0 0;color:var(--soft)}
+.tog{display:flex;align-items:center;gap:10px;font-weight:700;min-height:44px}.tog input{width:22px;height:22px;accent-color:var(--red)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi{background:var(--cream);border-radius:18px;padding:12px 14px}.kpi b{display:block;font-size:clamp(22px,2.4vw,32px);font-weight:800;line-height:1.1}.kpi span{font-size:14px;color:var(--soft)}
+.kpi.hot{background:var(--red);color:#fff6ea}.kpi.hot span{color:#ffd9cc}
+.lines{display:grid;gap:8px}
+.line{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px 14px}
+.line i{width:36px;height:36px;border-radius:50%;background:#e8f5ec;display:grid;place-items:center;font-style:normal}
+.line b{display:block}.line small{color:var(--soft);font-size:14px}
+.bar{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;width:0;background:var(--basil);border-radius:9px;transition:width 1s linear}
+.line.me{border-color:#f2b134}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.col{background:var(--cream);border-radius:20px;padding:12px;display:grid;gap:10px;align-content:start;min-height:260px}
+.col h3{font-size:16px;display:flex;justify-content:space-between}.col h3 span{background:var(--card);border-radius:99px;padding:0 9px;font-size:14px}
+.ord{background:var(--card);border-radius:16px;padding:12px;display:grid;gap:6px;box-shadow:0 10px 20px -18px rgba(80,20,10,.6);font-size:15px}
+.ord.fresh{animation:in .6s ease}@keyframes in{from{transform:translateY(-8px);box-shadow:0 0 0 4px #f2b134}}
+.ord .hd{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.ord .hd b{font-size:20px}.ord .hd small{color:var(--soft);font-size:13px}
+.ord ul{margin:0;padding:0;list-style:none}.ord li b{color:var(--red)}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 8px;background:#e8f5ec;color:var(--basil)}.tag.r{background:#fde4dd;color:var(--red)}
+.ord .meta{font-size:14px;color:var(--soft)}
+.ord button{background:var(--red);color:#fff;min-height:40px}
+.col.c2 .ord button{background:var(--basil)}
+.empty{color:var(--soft);font-size:14px;text-align:center;padding:20px 0}
+.how{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px 18px}
+.how h3{font-size:18px;margin-bottom:6px}.how ol{margin:0;padding-left:20px;display:grid;gap:4px}
+@media(max-width:980px){.wrap{grid-template-columns:minmax(0,1fr)}.phone{position:static;max-width:460px;margin:0 auto;width:100%}.scr{min-height:520px}}
+@media(max-width:700px){.cols{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.col{min-height:0}}
+</style>
+  <section class="kit" aria-label="Pantalla de la cocina">
+    <div class="kh"><div><h2>Pantalla de la cocina</h2><p>Los pedidos que toma el asistente llegan acá solos, listos para preparar.</p></div>
+      <label class="tog"><input type="checkbox" id="rush" checked> Simular hora pico</label></div>
+    <div class="kpis">
+      <div class="kpi hot"><b class="num" id="k-now">0</b><span>llamadas atendidas ahora mismo</span></div>
+      <div class="kpi"><b class="num" id="k-tot">0</b><span>pedidos por teléfono hoy</span></div>
+      <div class="kpi"><b class="num" id="k-lost">0</b><span>llamadas sin atender</span></div>
+      <div class="kpi"><b class="num" id="k-money">$0</b><span>vendido por teléfono</span></div>
+    </div>
+    <div><h3 style="font-size:16px;margin-bottom:8px">Llamadas en curso</h3><div class="lines" id="lines"></div></div>
+    <div class="cols" id="cols"></div>
+    <div class="how"><h3>Así funcionaría en tu pizzería</h3><ol>
+      <li>Tus clientes llaman al mismo número de siempre. Lo desviás al asistente, siempre o solo cuando estás ocupado.</li>
+      <li>El asistente atiende al toque, toma el pedido, la dirección y la forma de pago, y repite el pedido para confirmar.</li>
+      <li>El pedido cae en esta pantalla con todo anotado. Si el cliente pide hablar con alguien, te pasa la llamada.</li>
+      <li>Atiende muchas llamadas a la vez: en hora pico no se pierde ninguna.</li>
+    </ol><p class="sample" style="text-align:left;margin:10px 0 0">Esta demo usa la voz y el reconocimiento del navegador con respuestas programadas. La versión real usa IA de voz, entiende cualquier forma de pedir y atiende desde el número de la pizzería.</p></div>
+  </section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Math.round(n).toLocaleString('es-AR');
+const norm=s=>' '+String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()+' ';
+
+/* Menú de ejemplo */
+const P={
+ muzza:{n:'Muzzarella',c:'pizza',p:[12500,9000],s:['muzzarella','mozzarella','muzarella','mozarella','muzza','muza','mozza','comun']},
+ napo:{n:'Napolitana',c:'pizza',p:[14000,10000],s:['napolitana','napo']},
+ fuga:{n:'Fugazzeta',c:'pizza',p:[14500,10500],s:['fugazzeta','fugazeta','fugaseta','fugasseta','fugazza']},
+ espe:{n:'Especial',c:'pizza',p:[15500,11000],s:['especial','jamon y morrones','jamon y morron']},
+ cala:{n:'Calabresa',c:'pizza',p:[15000,10800],s:['calabresa','longaniza']},
+ q4:{n:'Cuatro quesos',c:'pizza',p:[16000,11500],s:['4 quesos','cuatro quesos']},
+ rucu:{n:'Rúcula y crudo',c:'pizza',p:[16500,12000],s:['rucula y crudo','rucula','jamon crudo','crudo']},
+ ecar:{n:'Empanada de carne',c:'emp',p:[1800],s:['carne','carne cortada a cuchillo','de carne']},
+ epol:{n:'Empanada de pollo',c:'emp',p:[1800],s:['pollo']},
+ ejyq:{n:'Empanada de jamón y queso',c:'emp',p:[1800],s:['jamon y queso','jyq']},
+ ehum:{n:'Empanada de humita',c:'emp',p:[1800],s:['humita']},
+ ecap:{n:'Empanada caprese',c:'emp',p:[1800],s:['caprese']},
+ faina:{n:'Fainá',c:'otro',p:[3000],s:['faina']},
+ coca:{n:'Coca-Cola 1,5 L',v:'coca de litro y medio',c:'beb',p:[4500],s:['coca cola','cocacola','coca','gaseosa']},
+ spri:{n:'Sprite 1,5 L',v:'sprite de litro y medio',c:'beb',p:[4500],s:['sprite','lima limon','seven up']},
+ agua:{n:'Agua 1,5 L',v:'agua de litro y medio',c:'beb',p:[2000],s:['agua mineral','agua']},
+ birra:{n:'Cerveza 1 L',v:'cerveza de litro',c:'beb',p:[5500],s:['cerveza','birra','quilmes']}};
+const DOC=19000,ENVIO=1500;
+const SYN=Object.entries(P).flatMap(([id,o])=>o.s.map(s=>({id,s}))).sort((a,b)=>b.s.length-a.s.length);
+const NUM={un:1,una:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,veinte:20};
+function prep(t){t=norm(t);t=t.replace(/ dos docenas /g,' 24 ').replace(/ (una |1 )?docena y media /g,' 18 ').replace(/ media docena /g,' 6 ').replace(/ (una |1 )?docena /g,' 12 ');
+ t=t.replace(/ (un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte)(?= )/g,(m,w)=>' '+NUM[w]);return t}
+function parse(raw){let t=prep(raw);const found=[];let mask=t;
+ SYN.forEach(({id,s})=>{const re=new RegExp(' '+s.replace(/ /g,' ')+'(s|es)?(?= )','g');let m;while((m=re.exec(mask))){found.push({id,pos:m.index,end:m.index+m[0].length});mask=mask.slice(0,m.index)+' '.repeat(m[0].length)+mask.slice(m.index+m[0].length);re.lastIndex=m.index+m[0].length}});
+ found.sort((a,b)=>a.pos-b.pos);
+ const items=found.map((f,i)=>{const prevEnd=i?found[i-1].end:0,seg=t.slice(prevEnd,f.pos),nums=seg.match(/ (\d{1,2})(?= )/g),q=nums?+nums[nums.length-1]:1,nextPos=i<found.length-1?found[i+1].pos:t.length,win=t.slice(prevEnd,nextPos);
+  return {id:f.id,q:Math.max(1,Math.min(48,q)),big:P[f.id].c==='pizza'?!/ (chica|chicas|chiquita|individual|personal|mediana) /.test(win):true}});
+ const hasEmp=/ empanada/.test(t),hasPiz=/ pizza/.test(t);
+ let genEmp=0,genPiz=0;
+ if(hasEmp&&!items.some(x=>P[x.id].c==='emp')){const m=t.match(/ (\d{1,2}) (de )?empanada/);genEmp=m?+m[1]:12}
+ if(hasPiz&&!items.some(x=>P[x.id].c==='pizza')){const m=t.match(/ (\d{1,2}) pizza/);genPiz=m?+m[1]:1}
+ return {t,items,genEmp,genPiz}}
+const isYes=t=>/ (si|sii|dale|ok|okey|okay|confirmo|confirmalo|correcto|perfecto|exacto|joya|de una|bueno|listo|esta bien|ta bien|va|claro|obvio|eso) /.test(t)&&!/ no /.test(t);
+const isNo=t=>/ (no|nop|nada mas|eso es todo|eso seria todo|es todo|nada|eso nomas|nomas|ya esta|estaria|seria todo|eso solo) /.test(t);
+const isDone=t=>/ (nada mas|eso es todo|eso seria todo|es todo|eso nomas|nomas|ya esta|estaria|seria todo|eso solo|nada) /.test(t)||/^ no $/.test(t)||/^ no (gracias )?$/.test(t);
+
+/* Pedido */
+function lineTotal(c){const emp=c.filter(x=>P[x.id].c==='emp').reduce((a,x)=>a+x.q,0),empT=Math.floor(emp/12)*DOC+(emp%12)*1800;
+ return c.filter(x=>P[x.id].c!=='emp').reduce((a,x)=>a+x.q*(P[x.id].c==='pizza'?P[x.id].p[x.big?0:1]:P[x.id].p[0]),0)+empT}
+const itName=x=>P[x.id].n+(P[x.id].c==='pizza'?(x.big?' grande':' chica'):'');
+const itSay=x=>{const c=P[x.id].c,n=P[x.id].v||P[x.id].n.toLowerCase();if(c==='pizza')return `${x.q===1?'una':x.q} ${n}${x.q>1?'s':''} ${x.big?'grande':'chica'}${x.q>1?'s':''}`;if(c==='emp')return `${x.q} de ${n.replace('empanada de ','').replace('empanada ','')}`;return `${x.q===1?'una':x.q} ${n}${x.q>1&&!P[x.id].v?'s':''}`};
+function addTo(c,it){const e=c.find(x=>x.id===it.id&&x.big===it.big);if(e)e.q+=it.q;else c.push({...it})}
+function listSay(c){const a=c.map(itSay),e=c.some(x=>P[x.id].c==='emp');let s=a.length>1?a.slice(0,-1).join(', ')+' y '+a[a.length-1]:a[0]||'';if(e)s=s.replace(/(\d+) de /,'$1 empanadas de ');return s}
+
+/* Estado de la llamada */
+let call=null,orders=[],seq=140,lost=0,sold=0,fresh=new Set();
+const REC=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recOk=!!REC,speaking=false,voice=null;
+function pickVoice(){const V=(window.speechSynthesis&&speechSynthesis.getVoices())||[];voice=V.find(v=>/es-AR/i.test(v.lang))||V.find(v=>/es-(US|419|MX)/i.test(v.lang)&&/google/i.test(v.name))||V.find(v=>/es-(US|419|MX)/i.test(v.lang))||V.find(v=>/^es/i.test(v.lang))||null}
+if(window.speechSynthesis){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+function status(t,mode){$('st').textContent=t;$('dot').className='dot'+(mode?' '+mode:'')}
+function bubble(who,txt){$('idle').hidden=true;const d=document.createElement('div');d.className='b '+who;d.innerHTML=`<small>${who==='ia'?'Asistente':'Vos'}</small>${esc(txt)}`;$('chat').appendChild(d);$('chat').scrollTop=1e6;return d}
+let interimEl=null;
+function say(text,after){if(!call)return;bubble('ia',text);status('El asistente está hablando…','talk');
+ const done=()=>{speaking=false;if(after)after();else if(call)listen()};
+ if(window.speechSynthesis&&voice!==undefined){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);if(voice)u.voice=voice;u.lang=voice?voice.lang:'es-AR';u.rate=1.07;u.onend=done;u.onerror=done;speaking=true;speechSynthesis.speak(u);
+   setTimeout(()=>{if(speaking&&!speechSynthesis.speaking)done()},1500+text.length*90);return}catch(e){}}
+ setTimeout(done,350)}
+function listen(){if(!call)return;renderTk();if(!recOk){status('Escribí tu respuesta abajo','on');return}
+ try{if(!rec){rec=new REC();rec.lang='es-AR';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+   rec.onresult=e=>{let fin='',tmp='';for(const r of e.results){if(r.isFinal)fin+=r[0].transcript;else tmp+=r[0].transcript}
+    if(tmp){if(!interimEl)interimEl=bubble('cli int','');interimEl.lastChild.textContent=tmp}
+    if(fin){if(interimEl){interimEl.remove();interimEl=null}try{rec.abort()}catch(er){}hear(fin)}};
+   rec.onerror=e=>{if(/not-allowed|service-not-allowed|audio-capture/.test(e.error)){recOk=false;$('mic').textContent='No hay acceso al micrófono acá: escribí lo que dirías. En el link de prueba podés hablarle.';status('Escribí tu respuesta abajo','on')}};
+   rec.onend=()=>{if(interimEl){interimEl.remove();interimEl=null}if(call&&!speaking&&!call.busy&&recOk)setTimeout(()=>{if(call&&!speaking&&!call.busy)try{rec.start()}catch(er){}},250)}}
+  rec.start();status('Te escucho… hablá tranquilo','on')}catch(e){status('Te escucho…','on')}}
+function stopRec(){try{rec&&rec.abort()}catch(e){}}
+function hear(text){if(!call||!text.trim())return;call.busy=true;stopRec();if(window.speechSynthesis)speechSynthesis.cancel();speaking=false;bubble('cli',text.trim());
+ setTimeout(()=>{call.busy=false;const r=step(text);if(r)say(r.say,r.after)},450)}
+
+function step(raw){const c=call,p=parse(raw),t=p.t;c.turns++;
+ if(/ (hablar con|una persona|un humano|alguien|encargado|operador|atendeme vos) /.test(t))return {say:'Dale, te paso con alguien de la pizzería. Un segundito.',after:()=>hang('Llamada pasada a una persona del local')};
+ if(/ (cuanto (sale|cuesta|esta|vale|salen|cuestan)|precio|a cuanto) /.test(t)&&p.items.length){const x=p.items[0],o=P[x.id];return {say:`La ${o.n.toLowerCase()} ${o.c==='pizza'?`grande sale ${money(o.p[0])} y la chica ${money(o.p[1])}`:`sale ${money(o.p[0])}`}${o.c==='emp'?`, y la docena ${money(DOC)}`:''}. ${ask(c)}`}}
+ if(/ (que gustos|que tienen|que hay|que pizzas|menu|carta|que sabores|que empanadas) /.test(t))return {say:`Tenemos pizzas de muzzarella, napolitana, fugazzeta, especial, calabresa, cuatro quesos y rúcula con crudo. Empanadas de carne, pollo, jamón y queso, humita y caprese, a ${money(1800)} o ${money(DOC)} la docena. También fainá y bebidas. ${ask(c)}`};
+ if(/ (demora|tarda|cuanto tiempo|en cuanto|cuanto tarda) /.test(t))return {say:`Para envío estamos tardando unos 40 minutos, y para retirar unos 20. ${ask(c)}`};
+ if(/ (horario|hasta que hora|abren|cierran) /.test(t))return {say:`Abrimos todos los días de 19 a 0. ${ask(c)}`};
+ if(c.stage==='items'){
+  if(/ (saca|saca|sacame|saque|quita|quitame|borra|borrame|cancela|sin la|sin las|sin el|sin los|mejor no) /.test(t)&&p.items.length){p.items.forEach(x=>{c.cart=c.cart.filter(y=>y.id!==x.id)});return {say:`Listo, saqué ${p.items.map(x=>P[x.id].v||P[x.id].n.toLowerCase()).join(' y ')}. ${c.cart.length?'¿Algo más?':'¿Qué te preparamos?'}`}}
+  if(c.pend){const e=p.items.filter(x=>P[x.id].c==='emp');if(e.length){const given=p.t.match(/ \d{1,2} /);if(e.length>1&&!given){const per=Math.floor(c.pend/e.length);e.forEach((x,i)=>{x.q=per+(i<c.pend%e.length?1:0)})}else if(e.length===1&&!given)e[0].q=c.pend;e.forEach(x=>addTo(c.cart,x));c.pend=0;return {say:`Perfecto: ${listSay(e)}. ¿Algo más?`}}}
+  if(c.pendPiz){const z=p.items.filter(x=>P[x.id].c==='pizza');if(z.length){if(z.length===1&&!/ \d{1,2} /.test(p.t))z[0].q=c.pendPiz;z.forEach(x=>addTo(c.cart,x));c.pendPiz=0;return {say:`Anotado: ${listSay(z)}. ¿Algo más?`}}}
+  if(p.items.length||p.genEmp||p.genPiz){p.items.forEach(x=>addTo(c.cart,x));let s=p.items.length?`Anoté ${listSay(p.items)}. `:'';
+   if(p.genEmp){c.pend=p.genEmp;return {say:s+`¿De qué gusto las ${p.genEmp} empanadas? Tenemos carne, pollo, jamón y queso, humita y caprese.`}}
+   if(p.genPiz){c.pendPiz=p.genPiz;return {say:s+`¿De qué gusto la pizza? Tenemos muzzarella, napolitana, fugazzeta, especial, calabresa, cuatro quesos y rúcula con crudo.`}}
+   return {say:s+'¿Algo más?'}}
+  if(c.cart.length&&(isDone(t)||isNo(t)))return nextQ(c,'');
+  if(!c.cart.length&&/ (hola|buenas|buen dia|buenas noches|que tal) /.test(t))return {say:'¡Hola! ¿Qué te preparamos?'};
+  return {say:c.cart.length?'Perdón, no te entendí. ¿Querés agregar algo más o eso es todo?':'Perdón, no te entendí. Podés pedirme pizzas, empanadas, fainá o bebidas. Por ejemplo: una muzza grande y una docena de empanadas.'}}
+ if(c.stage==='mode'){
+  if(/ (envio|enviar|envia|enviame|mandar|manda|mandame|mandalo|traer|traen|traigan|delivery|domicilio|a mi casa|que me lo|lo traen) /.test(t)){c.mode='envio';return nextQ(c,'')}
+  if(/ (retiro|retirar|retira|paso|pasar|busco|buscar|buscarlo|voy|lo busco|lo paso) /.test(t)){c.mode='retiro';c.addr='';return nextQ(c,'Perfecto, para retirar. ')}
+  return {say:'¿Te lo mandamos o pasás a buscarlo?'}}
+ if(c.stage==='addr'){if(c.addrAsk){if(isYes(t)){c.addrAsk=false;c.addrOk=true;return nextQ(c,'')}c.addrAsk=false;if(isNo(t)&&t.split(' ').filter(Boolean).length<3)return {say:'Dale, decime de nuevo la dirección.'}}
+  let a=String(raw).trim().replace(/^(es |a |en |mandalo a |mandamelo a |la direccion es |mi direccion es |vivo en |a la calle |calle )+/i,'').replace(/[.。]+$/,'');a=a.charAt(0).toUpperCase()+a.slice(1);
+  if(a.length<4||!/\d/.test(a))return {say:'¿Me decís la calle y la altura? Por ejemplo, Colón 1234.'};
+  c.addr=a;c.addrOk=false;c.addrAsk=true;return {say:`${a}, ¿es correcto?`}}
+ if(c.stage==='name'){let n=String(raw).trim().replace(/^(a nombre de |a nombre del |soy |me llamo |de |es |mi nombre es )+/i,'').replace(/[.,!¿?]/g,'').split(/\s+/).slice(0,3).join(' ');
+  if(!n)return {say:'¿A nombre de quién lo anoto?'};c.name=n.split(' ').map(w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join(' ');return nextQ(c,`Gracias, ${c.name}. `)}
+ if(c.stage==='pay'){let m=/ (efectivo|cash|plata|billete|contado) /.test(t)?'Efectivo':/ (transferencia|transfiero|transferir|alias|cbu) /.test(t)?'Transferencia':/ (mercado pago|mercadopago|mp|qr) /.test(t)?'Mercado Pago':/ (tarjeta|debito|credito|posnet) /.test(t)?'Tarjeta (posnet)':'';
+  if(!m)return {say:'¿Pagás en efectivo, por transferencia o con Mercado Pago?'};c.pay=m;return nextQ(c,'')}
+ if(c.stage==='confirm'){if(isYes(t)){c.stage='done';const o=commit(c);return {say:`¡Listo! Pedido número ${o.n} confirmado. ${c.mode==='envio'?'Te llega en unos 40 minutos.':'Te esperamos en unos 20 minutos.'} ¡Gracias, ${c.name}!`,after:()=>hang('Pedido confirmado y enviado a la cocina')}}
+  if(isNo(t)||/ (cambiar|cambia|agrega|agregame|saca|sumale|suma) /.test(t)){c.stage='items';if(p.items.length)return step(raw);return {say:'Dale, ¿qué querés cambiar o agregar?'}}
+  return {say:'¿Confirmo el pedido? Decime sí o no.'}}
+ return null}
+function nextQ(c,pre){if(!c.mode){c.stage='mode';return {say:pre+'¿Es para enviar o pasás a retirar?'}}
+ if(c.mode==='envio'&&!c.addrOk){c.stage='addr';return {say:pre+'¿A qué dirección te lo mandamos?'}}
+ if(!c.name){c.stage='name';return {say:pre+'¿A nombre de quién?'}}
+ if(!c.pay){c.stage='pay';return {say:pre+'¿Cómo vas a pagar? Efectivo, transferencia o Mercado Pago.'}}
+ c.stage='confirm';return {say:pre+confirmTxt(c)}}
+const PAYSAY={'Efectivo':'en efectivo','Transferencia':'por transferencia','Mercado Pago':'con Mercado Pago','Tarjeta (posnet)':'con tarjeta'};
+function ask(c){return c.stage==='items'?(c.cart.length?'¿Algo más?':'¿Qué te preparamos?'):c.stage==='mode'?'¿Es para enviar o pasás a retirar?':c.stage==='addr'?'¿A qué dirección te lo mandamos?':c.stage==='name'?'¿A nombre de quién?':c.stage==='pay'?'¿Cómo vas a pagar?':'¿Confirmo el pedido?'}
+function confirmTxt(c){const tot=lineTotal(c.cart)+(c.mode==='envio'?ENVIO:0);return `Te repito el pedido: ${listSay(c.cart)}. ${c.mode==='envio'?`Para enviar a ${c.addr}, con ${money(ENVIO)} de envío`:'Para retirar'}, pagás ${PAYSAY[c.pay]}. Son ${money(tot)} en total. ¿Confirmo?`}
+function commit(c){const o={n:++seq,t:Date.now(),items:c.cart.map(x=>({...x})),mode:c.mode,addr:c.addr,name:c.name,pay:c.pay,total:lineTotal(c.cart)+(c.mode==='envio'?ENVIO:0),st:0,mine:true};orders.unshift(o);sold+=o.total;fresh.add(o.n);beep();renderKit();return o}
+
+/* Llamar / colgar */
+function startCall(){if(call)return;$('chat').querySelectorAll('.b').forEach(b=>b.remove());$('idle').hidden=true;
+ call={stage:'items',cart:[],turns:0,t0:Date.now(),mode:null,addr:'',name:'',pay:'',pend:0,pendPiz:0,busy:false};
+ $('call').textContent='Colgar';$('call').classList.add('end');$('w-name').textContent='En llamada · 00:00';$('tries').hidden=false;renderTries();
+ status('Llamando…','talk');renderKit();setTimeout(()=>say('¡Hola! Pizzería Lo de Tano, te atiende el asistente virtual. ¿Qué te preparamos?'),900)}
+function hang(msg){if(!call)return;const c=call;call=null;stopRec();if(window.speechSynthesis&&!msg)speechSynthesis.cancel();speaking=false;
+ $('call').textContent='📞 Volver a llamar';$('call').classList.remove('end');$('w-name').textContent='351 555-0199';$('tries').hidden=true;status(msg||'Llamada terminada','');
+ if(!msg&&c.cart.length&&c.stage!=='done')bubble('ia','(Cortaste antes de confirmar: el pedido no se mandó a la cocina.)');renderTk(c);renderKit()}
+$('call').onclick=()=>{if(call)hang();else{if(window.speechSynthesis){try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}}startCall()}};
+$('say').addEventListener('submit',e=>{e.preventDefault();const v=$('say-in').value.trim();if(!v)return;$('say-in').value='';if(!call){startCall();setTimeout(()=>hear(v),1600);return}hear(v)});
+const TRIES={items:['Una muzza grande y media docena de carne','Dos fugazzetas y una coca','¿Qué gustos tienen?','Eso es todo'],mode:['Para enviar','Paso a retirar'],addr:['Colón 1234','Sí'],name:['A nombre de Lucía'],pay:['Efectivo','Mercado Pago'],confirm:['Sí, confirmo','Agregame una fainá']};
+function renderTries(){if(!call)return;$('tries').innerHTML=(TRIES[call.stage]||[]).map(x=>`<button type="button" data-try="${esc(x)}">${esc(x)}</button>`).join('')}
+$('tries').addEventListener('click',e=>{const b=e.target.closest('[data-try]');if(b)hear(b.dataset.try)});
+function renderTk(c){c=c||call;if(!c||!c.cart.length){$('tk').innerHTML='';renderTries();return}
+ $('tk').innerHTML=`<h3>Tu pedido <span class="num">${money(lineTotal(c.cart)+(c.mode==='envio'?ENVIO:0))}</span></h3><ul>${c.cart.map(x=>`<li><span>${x.q}× ${esc(itName(x))}</span></li>`).join('')}${c.mode==='envio'?`<li><span>Envío</span><span class="num">${money(ENVIO)}</span></li>`:''}</ul>`;renderTries()}
+setInterval(()=>{if(call){const s=Math.floor((Date.now()-call.t0)/1000);$('w-name').textContent='En llamada · '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}},1000);
+
+/* Hora pico simulada: otras llamadas que el asistente atiende a la vez */
+const STEPS=['Tomando el pedido','Pidiendo la dirección','Pidiendo el nombre','Forma de pago','Repitiendo el pedido'];
+const NAMES=['Marcos','Sofía','Gustavo','Carla','Nico','Vero','Julián','Mariela','Ramiro','Flor','Diego','Ana'];
+const STREETS=['Bv. San Juan','Av. Colón','Obispo Trejo','Duarte Quirós','Rondeau','Ituzaingó','Av. Vélez Sarsfield','Caseros','La Rioja','Santa Rosa'];
+let sims=[];
+function rndOrder(){const r=a=>a[Math.floor(Math.random()*a.length)],cart=[],pz=['muzza','napo','fuga','espe','cala','q4','rucu'];
+ const k=1+Math.floor(Math.random()*2);for(let i=0;i<k;i++)addTo(cart,{id:r(pz),q:1+(Math.random()<.25?1:0),big:Math.random()<.85});
+ if(Math.random()<.55){const n=r([6,6,12,12,3]),fl=['ecar','epol','ejyq','ehum','ecap'];if(n===12&&Math.random()<.5){addTo(cart,{id:r(fl),q:6,big:true});addTo(cart,{id:r(fl),q:6,big:true})}else addTo(cart,{id:r(fl),q:n,big:true})}
+ if(Math.random()<.6)addTo(cart,{id:r(['coca','coca','spri','birra','agua']),q:1,big:true});if(Math.random()<.2)addTo(cart,{id:'faina',q:1,big:true});
+ const env=Math.random()<.7;return {items:cart,mode:env?'envio':'retiro',addr:env?r(STREETS)+' '+(100+Math.floor(Math.random()*3800)):'',name:r(NAMES),pay:r(['Efectivo','Transferencia','Mercado Pago','Mercado Pago']),phone:'351 '+(400+Math.floor(Math.random()*500))+' ••'+(10+Math.floor(Math.random()*89))}}
+function simTick(){const now=Date.now();
+ sims.forEach(s=>{if(now>=s.end){const o={n:++seq,t:now,...s.o,total:lineTotal(s.o.items)+(s.o.mode==='envio'?ENVIO:0),st:0};orders.unshift(o);sold+=o.total;fresh.add(o.n);s.gone=true;beep()}});
+ sims=sims.filter(s=>!s.gone);
+ if($('rush').checked&&sims.length<4&&Math.random()<(sims.length<2?.5:.22)){const dur=22000+Math.random()*26000;sims.push({id:now+Math.random(),t0:now,end:now+dur,o:rndOrder()})}
+ orders.forEach(o=>{if(!o.mine&&o.st<2&&Math.random()<.05)o.st++});orders=orders.filter(o=>o.st<3).slice(0,30);
+ renderKit()}
+let actx=null;function beep(){try{if(!actx)return;const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,actx.currentTime);g.gain.exponentialRampToValueAtTime(.08,actx.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+.35);o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.4)}catch(e){}}
+document.addEventListener('pointerdown',()=>{if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}},{once:true});
+
+/* Pantalla de cocina */
+const COLS=['Nuevos','En el horno','Listos'],NEXT=['Al horno','Listo','Despachado'];
+const hm=t=>new Date(t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+function renderKit(){const now=Date.now(),act=sims.length+(call?1:0);
+ $('k-now').textContent=act;$('k-tot').textContent=orders.length+30;$('k-lost').textContent=lost;$('k-money').textContent=money(sold+30*21400);
+ $('lines').innerHTML=(call?`<div class="line me"><i>🗣️</i><div><b>Tu llamada</b><small>${['items','mode'].includes(call.stage)?'Tomando el pedido':call.stage==='addr'?'Pidiendo la dirección':call.stage==='name'?'Pidiendo el nombre':call.stage==='pay'?'Forma de pago':'Repitiendo el pedido'}</small></div><span class="tag">En vivo</span></div>`:'')+
+  sims.map(s=>{const f=Math.min(1,(now-s.t0)/(s.end-s.t0));return `<div class="line"><i>📞</i><div><b>${esc(s.o.phone)}</b><small>${STEPS[Math.min(4,Math.floor(f*5))]} · ${Math.floor((now-s.t0)/1000)} s</small><div class="bar"><i style="width:${Math.round(f*100)}%"></i></div></div><span class="tag">Atendida</span></div>`}).join('')||
+  '<div class="empty">No hay llamadas ahora. Prendé "Simular hora pico" o llamá vos.</div>';
+ $('cols').innerHTML=COLS.map((h,i)=>{const L=orders.filter(o=>o.st===i);return `<div class="col c${i}"><h3>${h}<span class="num">${L.length}</span></h3>${L.length?L.map(o=>`<article class="ord ${fresh.has(o.n)?'fresh':''}"><div class="hd"><b>#${o.n}</b><small class="num">${hm(o.t)}</small></div><div><span class="tag">📞 Asistente</span> <span class="tag ${o.mode==='envio'?'r':''}">${o.mode==='envio'?'Envío':'Retira'}</span>${o.mine?' <span class="tag">Tu pedido</span>':''}</div><ul>${o.items.map(x=>`<li><b>${x.q}×</b> ${esc(itName(x))}</li>`).join('')}</ul><div class="meta">${esc(o.name)}${o.mode==='envio'?' · '+esc(o.addr):''}<br>${esc(o.pay)} · <span class="num">${money(o.total)}</span></div><button data-adv="${o.n}">${NEXT[i]}</button></article>`).join(''):'<div class="empty">Nada por acá</div>'}</div>`}).join('');
+ fresh.clear()}
+$('cols').addEventListener('click',e=>{const b=e.target.closest('[data-adv]');if(!b)return;const o=orders.find(x=>x.n===+b.dataset.adv);if(o){o.st++;orders=orders.filter(x=>x.st<3);renderKit()}});
+$('rush').addEventListener('change',renderKit);
+
+/* Arranque: unos pedidos ya en la cocina */
+for(let i=0;i<4;i++){const o=rndOrder();orders.push({n:++seq,t:Date.now()-(i+1)*240000,...o,total:lineTotal(o.items)+(o.mode==='envio'?ENVIO:0),st:i<2?0:1})}
+sims.push({id:1,t0:Date.now()-9000,end:Date.now()+15000,o:rndOrder()},{id:2,t0:Date.now()-2000,end:Date.now()+30000,o:rndOrder()});
+if(!recOk)$('mic').textContent='Este navegador no reconoce la voz: escribí lo que dirías. Para hablarle, usá Chrome.';
+renderKit();setInterval(simTick,1000);
+window.__demo={parse,step:t=>{if(!call)startCall();return step(t)},get call(){return call}};
+}
+</script>
+</body>
+</html>
