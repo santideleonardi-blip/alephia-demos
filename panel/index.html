@@ -66,7 +66,7 @@ main{padding:18px max(3vw,14px) 40px;max-width:1400px;margin:0 auto}
 <div id="v-app" hidden>
   <header class="top">
     <div class="neg"><div><h1 id="n-name">—</h1><small id="n-sub">Panel de pedidos · Alephia</small></div><select id="n-pick" aria-label="Elegir negocio" hidden></select></div>
-    <nav class="tabs" role="tablist"><button data-tab="cocina" aria-selected="true">Cocina<span id="t-new" hidden>0</span></button><button data-tab="carta" aria-selected="false">Carta</button><button data-tab="local" aria-selected="false">Local</button><button data-tab="agente" aria-selected="false">Asistente</button></nav>
+    <nav class="tabs" role="tablist"><button data-tab="cocina" aria-selected="true">Cocina<span id="t-new" hidden>0</span></button><button data-tab="carta" aria-selected="false">Carta</button><button data-tab="local" aria-selected="false">Local</button><button data-tab="agente" aria-selected="false">Asistente</button><button data-tab="admin" aria-selected="false" id="t-admin" hidden>Mis locales</button></nav>
     <div class="who"><span id="u-mail"></span><button id="logout">Salir</button></div>
   </header>
   <main>
@@ -166,6 +166,30 @@ main{padding:18px max(3vw,14px) 40px;max-width:1400px;margin:0 auto}
         <div class="agc"><h3>Lo que sabe el asistente ahora</h3><pre id="ag-carta"></pre></div>
       </div>
     </section>
+<style>
+.adm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;align-items:start}
+.adm form{display:grid;gap:12px}.adm label{display:grid;gap:6px;font-size:14px;color:var(--soft)}
+.adm .chk{display:flex;gap:10px;align-items:center;color:var(--ink)}.adm .chk input{width:22px;min-height:22px}
+.adm .hint{font-size:13px;color:var(--soft)}
+.loc{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid var(--line)}.loc:last-child{border:0}
+.loc .l1{display:flex;justify-content:space-between;gap:10px;align-items:center}.loc a{color:var(--amber);word-break:break-all}
+.loc small{color:var(--soft)}
+@media(max-width:820px){.adm{grid-template-columns:minmax(0,1fr)}}
+</style>
+    <section id="p-admin" role="tabpanel" hidden>
+      <div class="ch"><div><h2>Mis locales</h2><p>Solo vos ves esta pestaña. Desde acá das de alta una pizzería nueva en un minuto.</p></div></div>
+      <div class="adm">
+        <form class="agc" id="f-nuevo"><h3>Nuevo local</h3>
+          <label>Nombre del local<input id="nl-nombre" required placeholder="Pizzería Don Pepe" maxlength="60"></label>
+          <label>Link<input id="nl-slug" required placeholder="pizzeria-don-pepe" pattern="[a-z0-9-]{3,40}" maxlength="40"><span class="hint" id="nl-prev"></span></label>
+          <label>Email del dueño<input id="nl-mail" type="email" placeholder="dueno@gmail.com"><span class="hint">Cuando se cree la cuenta en este panel con ese email, entra directo a su local.</span></label>
+          <label class="chk"><input type="checkbox" id="nl-carta" checked>Cargar la carta de ejemplo (después solo cambiás precios)</label>
+          <div class="msg" id="nl-msg" hidden></div>
+          <button class="btn" id="nl-go">Crear local</button>
+        </form>
+        <div class="agc"><h3>Locales activos</h3><div id="locs"><p class="hint">Cargando…</p></div></div>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -184,7 +208,7 @@ const plata=n=>'$'+Math.round(+n||0).toLocaleString('es-AR');
 const hm=t=>new Date(t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
 const hace=t=>{const m=Math.max(0,Math.round((Date.now()-new Date(t))/60000));return m<1?'recién':m<60?`hace ${m} min`:`hace ${Math.floor(m/60)} h ${m%60} min`};
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2200)}
-let user=null,negs=[],neg=null,prods=[],peds=[],tab='cocina',seen=null,poll=null,sound=false,actx=null,fresh=new Set();
+let admin=false,user=null,negs=[],neg=null,prods=[],peds=[],tab='cocina',seen=null,poll=null,sound=false,actx=null,fresh=new Set();
 
 /* Login */
 let signup=false;
@@ -203,6 +227,8 @@ sb.auth.onAuthStateChange((_ev,session)=>{const u=session?.user||null;if((u&&u.i
 async function start(){clearInterval(poll);seen=null;
  if(!user){$('v-app').hidden=true;$('v-none').hidden=true;$('v-login').hidden=false;return}
  $('v-login').hidden=true;$('u-mail').textContent=user.email;
+ try{await sb.rpc('reclamar_invitaciones')}catch(e){}
+ try{const {data:a}=await sb.rpc('soy_admin');admin=!!a}catch(e){admin=false}$('t-admin').hidden=!admin;
  const {data:m}=await sb.from('miembros').select('negocio_id');const ids=(m||[]).map(x=>x.negocio_id);
  if(!ids.length){$('v-app').hidden=true;$('v-none').hidden=false;$('none-mail').textContent=user.email;return}
  const {data:n}=await sb.from('negocios').select('*').in('id',ids).order('nombre');negs=n||[];
@@ -214,7 +240,7 @@ $('n-pick').onchange=async e=>{neg=negs.find(x=>x.id===e.target.value);try{local
 async function loadNeg(){$('n-name').textContent=neg.nombre;document.title=neg.nombre+' · Panel';await Promise.all([loadProds(),loadPeds()]);renderAll();clearInterval(poll);poll=setInterval(loadPeds,4000)}
 
 /* Pestañas */
-document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));['cocina','carta','local','agente'].forEach(k=>$('p-'+k).hidden=k!==tab);renderAll()});
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));['cocina','carta','local','agente','admin'].forEach(k=>$('p-'+k).hidden=k!==tab);renderAll();if(tab==='admin')loadLocs()});
 function renderAll(){renderCocina();renderCarta();renderLocal();renderAgente()}
 
 /* Cocina */
@@ -280,7 +306,28 @@ $('ag-print').onclick=()=>{const u=pubUrl(),w=window.open('','_blank');if(!w)ret
 
 setInterval(()=>{if(tab==='cocina')renderCocina()},30000);
 sb.auth.getSession().then(({data})=>{user=data.session?.user||null;start()});
+
+/* Mis locales (solo Alephia) */
+const slugify=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
+const pubBase=()=>(/alephia\.dev$/.test(location.hostname)||/vercel\.app$/.test(location.hostname)?location.origin:'https://alephia.dev')+'/p/';
+let slugTouched=false;
+$('nl-nombre').addEventListener('input',()=>{if(!slugTouched){$('nl-slug').value=slugify($('nl-nombre').value)}prevSlug()});
+$('nl-slug').addEventListener('input',()=>{slugTouched=true;$('nl-slug').value=$('nl-slug').value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9-]+/g,'-').replace(/-{2,}/g,'-').slice(0,40);prevSlug()});
+function prevSlug(){const v=$('nl-slug').value;$('nl-prev').textContent=v?pubBase().replace(/^https:\/\//,'')+v:''}
+function nlmsg(t,err){const m=$('nl-msg');m.textContent=t;m.className='msg'+(err?' err':'');m.hidden=false}
+$('f-nuevo').addEventListener('submit',async e=>{e.preventDefault();$('nl-go').disabled=true;
+ try{const {data,error}=await sb.rpc('crear_local',{p_nombre:$('nl-nombre').value,p_slug:$('nl-slug').value,p_email:$('nl-mail').value||null,p_copiar_carta:$('nl-carta').checked});
+  if(error)throw error;
+  nlmsg('Listo: '+pubBase().replace(/^https:\/\//,'')+data.slug+(data.dueno==='invitado'?'. Cuando el dueño cree su cuenta con ese email, entra solo.':data.dueno==='asignado'?'. El dueño ya tiene cuenta: ya lo ve en su panel.':''));
+  $('f-nuevo').reset();slugTouched=false;prevSlug();
+  const {data:n}=await sb.from('negocios').select('*').eq('id',data.id).single();if(n){negs.push(n);negs.sort((a,b)=>a.nombre.localeCompare(b.nombre));$('n-pick').hidden=negs.length<2;$('n-pick').innerHTML=negs.map(x=>`<option value="${esc(x.id)}" ${x.id===neg.id?'selected':''}>${esc(x.nombre)}</option>`).join('')}
+  loadLocs()}
+ catch(er){nlmsg(String(er.message||er).replace(/^.*?: /,''),true)}finally{$('nl-go').disabled=false}});
+async function loadLocs(){if(!admin)return;const {data,error}=await sb.rpc('listar_locales');if(error){$('locs').innerHTML='<p class="hint">No se pudo cargar.</p>';return}
+ $('locs').innerHTML=data.map(l=>`<div class="loc"><div class="l1"><b>${esc(l.nombre)}</b>${negs.some(x=>x.id===l.id)?`<button data-ir="${esc(l.id)}">Ir al panel</button>`:''}</div><a href="${esc(pubBase()+l.slug)}" target="_blank" rel="noopener">${esc((pubBase()+l.slug).replace(/^https:\/\//,''))}</a><small>Dueño: ${esc(l.duenos||'sin asignar')} · Pedidos hoy: <span class="num">${esc(l.pedidos_hoy)}</span></small></div>`).join('')||'<p class="hint">Todavía no hay locales.</p>'}
+$('locs').addEventListener('click',async e=>{const b=e.target.closest('[data-ir]');if(!b)return;neg=negs.find(x=>x.id===b.dataset.ir);$('n-pick').value=neg.id;try{localStorage.setItem('alephia-neg',neg.id)}catch(er){}seen=null;document.querySelector('[data-tab=cocina]').click();await loadNeg()});
 }
+
 </script>
 </body>
 </html>
