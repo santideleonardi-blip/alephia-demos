@@ -930,6 +930,8 @@ const KEY='alephia-panaderia-v5';
 let BIZ='Panadería La Hornada',BIZS='La Hornada';
 /* ===== Sistema real: la mesa se identifica con el código del QR (#m-xxxxxxxx) ===== */
 const REAL_TOK=(/^#m-([a-z0-9]{12,40})$/.exec(location.hash)||[])[1]||null;
+const REAL_M=REAL_TOK?null:(/^#mostrador\/([a-z0-9-]{3,40})\/([a-z0-9-]{2,30})$/.exec(location.hash)||null);
+addEventListener('hashchange',()=>location.reload());
 const SB_URL='https://xgawrnhjuuzzaqsiujdb.supabase.co',SB_KEY='sb_publishable_v9qKPRFt9jINLdcuxBgMPA_oI2txgEz';
 async function rpc(fn,args){const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})});
  const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}if(!r.ok)throw new Error((j&&j.message)||'No hay conexión. Probá de nuevo.');return j}
@@ -1078,7 +1080,7 @@ function applyPerm(){const pm=perm(filter),tab=document.querySelector('[data-mt=
 let undoT=null,undoSnap=null,mdPm='Efectivo';
 const snap=(kind,L)=>L.map(x=>({kind,id:x.id,copy:JSON.stringify(x)}));
 const mesaSnap=(suc,mesa)=>snap('orders',S.orders.filter(o=>o.suc===suc&&o.mesa===mesa&&!o.paid)).concat(snap('bills',S.bills.filter(b=>!b.done&&b.suc===suc&&b.mesa===mesa)),snap('calls',S.calls.filter(c=>!c.done&&c.suc===suc&&c.mesa===mesa)));
-function offerUndo(label,sn){undoSnap=sn;$('#undo-t').textContent=label;$('#undo').hidden=false;clearTimeout(undoT);undoT=setTimeout(()=>{$('#undo').hidden=true;undoSnap=null},8000)}
+function offerUndo(label,sn){if(REAL_M)return;undoSnap=sn;$('#undo-t').textContent=label;$('#undo').hidden=false;clearTimeout(undoT);undoT=setTimeout(()=>{$('#undo').hidden=true;undoSnap=null},8000)}
 function doUndo(){if(!undoSnap)return;logAdd('cancel','Deshizo: '+$('#undo-t').textContent);undoSnap.forEach(({kind,id,copy})=>{const o=S[kind].find(x=>x.id===id);if(o){Object.keys(o).forEach(k=>delete o[k]);Object.assign(o,JSON.parse(copy))}});
  undoSnap=null;$('#undo').hidden=true;clearTimeout(undoT);save();render()}
 function closeMesa(suc,mesa,pm){const now=Date.now();clubStampOnClose(suc,mesa);S.bills.forEach(b=>{if(!b.done&&b.suc===suc&&b.mesa===mesa){b.total=billTotal(b);b.done=true;pm=pm||b.method}});
@@ -1216,7 +1218,7 @@ function clientCancel(){if(cur!=='cliente')return;const C=S.orders.filter(o=>o.c
 function render(){checkNew();renderHLinks();if(!$('#infosheet').hidden)renderInfo();clientCancel();if(cur==='mostrador')renderBoard();if(cur==='duena')renderOwner();if(mine)renderTrack();if(!$('#bill').hidden)renderBill();if(!$('#callsheet').hidden)renderCall();{const pc=!!pendingCall();$('#call').textContent=pc?'La moza ya viene':'Llamar a la moza';$('#call').disabled=pc;$('#call').classList.toggle('coming',pc)}renderItems();$('#ask').hidden=!openOrders().length||!!pendingBill()}
 /* Accesos separados: el QR abre solo la carta; cada panel tiene su link y su clave */
 /* Cada sucursal tiene su mostrador, con su link y su clave; solo la dueña ve todas */
-const PINS={'mostrador-centro':'1111','mostrador-norte':'3333','mostrador-cerro':'4444',duena:'hornada22'},auth={};
+const PINS={},auth={};
 const panelName=p=>p==='duena'?'Dueña':'Mostrador · '+SUC[p.split('-')[1]];
 let cur='cliente',panel=null;
 const isIn=p=>{try{return auth[p]||sessionStorage.getItem('ok-'+p)==='1'}catch(e){return auth[p]}};
@@ -1227,7 +1229,7 @@ function splash(){if(splashed)return;splashed=true;if(!$('#welcome').hidden)retu
  $('#sp-where').textContent='Mesa '+where.mesa+' · Sucursal '+SUC[where.suc];sp.hidden=false;ph.classList.add('w');$('#welcome').classList.add('hold');let done=false;
  const end=()=>{if(done)return;done=true;sp.classList.add('out');$('#welcome').classList.remove('hold');setTimeout(()=>{sp.hidden=true;sp.classList.remove('out');if($('#welcome').hidden)ph.classList.remove('w')},rm?0:350)};
  setTimeout(end,rm?500:1600);sp.onclick=end}
-function route(){if(REAL_TOK){panel=null;renderWhere();if(!mine){const a=openOrders().filter(o=>!o.canceled).pop();if(a){mine=a.id;$('#track').hidden=false}}view('cliente');splash();return}const h=location.hash.slice(1),m=/^mesa-(centro|norte|cerro)-(\d{1,2})$/.exec(h);
+function route(){if(REAL_M){realMRoute();return}if(REAL_TOK){panel=null;renderWhere();if(!mine){const a=openOrders().filter(o=>!o.canceled).pop();if(a){mine=a.id;$('#track').hidden=false}}view('cliente');splash();return}const h=location.hash.slice(1),m=/^mesa-(centro|norte|cerro)-(\d{1,2})$/.exec(h);
  const ms=/^mostrador(?:-(centro|norte|cerro))?$/.exec(h);
  seen=null;cseen=null;
  if(ms||h==='duena'){panel=ms?'mostrador-'+(ms[1]||'centro'):'duena';filter=ms?(ms[1]||'centro'):'todas';
@@ -1239,8 +1241,8 @@ function route(){if(REAL_TOK){panel=null;renderWhere();if(!mine){const a=openOrd
  {const k='w-'+where.suc+'-'+where.mesa;let seen=false;try{seen=sessionStorage.getItem(k)==='1'}catch(e){}
   if(!seen&&!openOrders().length&&!pendingBill()){$('#welcome').hidden=false;$('.phone').classList.add('w')}}
  view('cliente');splash();clubOnOpen()}
-$('#lg').addEventListener('submit',e=>{e.preventDefault();unlock();if($('#pin').value===pinOf(panel)){auth[panel]=true;try{sessionStorage.setItem('ok-'+panel,'1')}catch(x){}route()}else{$('#lg-err').textContent='Clave incorrecta';$('#pin').value=''}});
-$('#logout').onclick=()=>{keysLock();$('#toast').hidden=true;$('#undo').hidden=true;undoSnap=null;delete auth[panel];try{sessionStorage.removeItem('ok-'+panel)}catch(x){}route()};
+$('#lg').addEventListener('submit',e=>{e.preventDefault();unlock();if(REAL_M){realMLogin();return}if($('#pin').value===pinOf(panel)){auth[panel]=true;try{sessionStorage.setItem('ok-'+panel,'1')}catch(x){}route()}else{$('#lg-err').textContent='Clave incorrecta';$('#pin').value=''}});
+$('#logout').onclick=()=>{if(REAL_M){realMOut();return}keysLock();$('#toast').hidden=true;$('#undo').hidden=true;undoSnap=null;delete auth[panel];try{sessionStorage.removeItem('ok-'+panel)}catch(x){}route()};
 addEventListener('hashchange',route);
 $('#cats').addEventListener('click',e=>{if(e.target.closest('[data-gf]')){gfOnly=!gfOnly;renderCats();renderItems();return}const b=e.target.closest('[data-c]');if(b){gfOnly=false;cat=+b.dataset.c;renderCats();renderItems()}});
 const addRm=e=>{const o=e.target.closest('[data-o]');if(o){if(!isOut(o.dataset.o))openOpt(o.dataset.o);return}const p=e.target.closest('[data-p]'),m=e.target.closest('[data-m]');if(p&&isOut(p.dataset.p))return;
@@ -1272,22 +1274,24 @@ $('#bl-body').addEventListener('click',e=>{const p=e.target.closest('[data-pay]'
    billId=id;meth=null;tipPct=0;save();$('#pg-st').innerHTML='<b class="ok">¡Pago aprobado!</b>';setTimeout(()=>{$('#paysheet').hidden=true;render();renderBill()},900)},1600);return}
  if(e.target.closest('#bl-send')&&meth&&REAL_TOK){realBill();return}
  if(e.target.closest('#bl-send')&&meth){const O=openOrders();S.bills.push({id:++S.seq,suc:where.suc,mesa:where.mesa,method:meth,total:O.reduce((s,o)=>s+total(o),0),t:Date.now(),done:false});billId=S.seq;save();render()}});
-$('#bills').addEventListener('click',e=>{const b=e.target.closest('[data-paid]');if(!b)return;const x=S.bills.find(y=>y.id===+b.dataset.paid);const sn=mesaSnap(x.suc,x.mesa);
+$('#bills').addEventListener('click',e=>{const b=e.target.closest('[data-paid]');if(!b)return;const x=S.bills.find(y=>y.id===+b.dataset.paid);if(REAL_M){realMDo('pan_cobrar',{p_mesa:x.mesa,p_medio:x.method});return}const sn=mesaSnap(x.suc,x.mesa);
  closeMesa(x.suc,x.mesa);save();render();offerUndo(`Mesa ${x.mesa}: cuenta cobrada`,sn)});
 $('#call').onclick=()=>{if(pendingCall())return;if(REAL_TOK){realCall('');return}S.calls.push({id:++S.seq,suc:where.suc,mesa:where.mesa,t:Date.now(),done:false});save();render()};
 $('#cl-close').onclick=()=>$('#callsheet').hidden=true;
 $('#cl-body').addEventListener('click',e=>{const b=e.target.closest('[data-why]');if(!b||pendingCall())return;if(REAL_TOK){realCall(b.dataset.why);return}S.calls.push({id:++S.seq,suc:where.suc,mesa:where.mesa,why:b.dataset.why,t:Date.now(),done:false});save();render()});
-$('#bills').addEventListener('click',e=>{const b=e.target.closest('[data-att]');if(!b)return;const c=S.calls.find(c=>c.id===+b.dataset.att),sn=snap('calls',[c]);c.done=true;save();render();offerUndo(`Mesa ${c.mesa}: moza atendida`,sn)});
+$('#bills').addEventListener('click',e=>{const b=e.target.closest('[data-att]');if(!b)return;if(REAL_M){realMDo('pan_llamado_ok',{p_llamado:+b.dataset.att});return}const c=S.calls.find(c=>c.id===+b.dataset.att),sn=snap('calls',[c]);c.done=true;save();render();offerUndo(`Mesa ${c.mesa}: moza atendida`,sn)});
 $('#w-go').onclick=()=>{const w=$('#welcome'),rm=matchMedia('(prefers-reduced-motion: reduce)').matches;w.classList.add('up');setTimeout(()=>{w.hidden=true;w.classList.remove('up');$('.phone').classList.remove('w')},rm?0:500);try{sessionStorage.setItem('w-'+where.suc+'-'+where.mesa,'1')}catch(e){}};
 $('#pt-ok').onclick=()=>$('#ptoast').hidden=true;
 $('#mybar').onclick=()=>{const o=openOrders().pop();if(!o)return;mine=o.id;renderTrack();$('#track').hidden=false;render()};
 $('#again').onclick=()=>{$('#track').hidden=true;mine=null};
 $('#board').addEventListener('click',e=>{const cm=e.target.closest('[data-cmd]');if(cm){showCmd(+cm.dataset.cmd);return}const cx=e.target.closest('[data-cx]'),cr=e.target.closest('[data-cxr]');
  if(cx){cxOpen=+cx.dataset.cx;renderBoard();return}if(e.target.closest('[data-cxb]')){cxOpen=null;renderBoard();return}
+ if(cr&&REAL_M){cxOpen=null;realMDo('pan_pedido_cancelar',{p_pedido:+cr.dataset.id,p_motivo:cr.dataset.cxr});return}
  if(cr){const o=S.orders.find(x=>x.id===+cr.dataset.id),sn=mesaSnap(o.suc,o.mesa);o.canceled={why:cr.dataset.cxr,t:Date.now()};o.paid=true;cxOpen=null;logAdd('cancel',`Canceló el pedido #${o.id} de la mesa ${o.mesa} (${money(total(o))}): ${cr.dataset.cxr}`);
   if(!S.orders.some(x=>x.suc===o.suc&&x.mesa===o.mesa&&!x.paid))S.bills.forEach(b=>{if(!b.done&&b.suc===o.suc&&b.mesa===o.mesa){b.done=true;b.void=true;b.total=0}});
   save();render();offerUndo(`Pedido #${o.id} cancelado`,sn);return}
  const b=e.target.closest('[data-adv]');if(!b)return;const o=S.orders.find(x=>x.id===+b.dataset.adv),sn=snap('orders',[o]);
+ if(REAL_M){let st=o.status+1;if(cfgv('steps')===3&&st===2)st=3;realMDo('pan_pedido_estado',{p_pedido:o.id,p_estado:st});return}
  o.status++;if(cfgv('steps')===3&&o.status===2)o.status=3;if(o.status===1)o.prep=Date.now();if(o.status===3)o.done=Date.now();save();render();offerUndo(`Mesa ${o.mesa}: ${['','en preparación','lista para servir','entregada'][o.status]}`,sn)});
 $('#undo-b').onclick=doUndo;
 $('#cmd-x').onclick=()=>$('#cmd').hidden=true;$('#cmd').addEventListener('click',e=>{if(e.target.id==='cmd')$('#cmd').hidden=true});
@@ -1296,7 +1300,7 @@ $('#snd').onclick=()=>{const ok=actx&&actx.state==='running';if(sound&&!ok){unlo
 document.addEventListener('pointerdown',()=>{if(cur==='mostrador'&&sound&&!(actx&&actx.state==='running'))unlock()});
 $('.mtabs').addEventListener('click',e=>{const b=e.target.closest('[data-mt]');if(!b)return;mtab=b.dataset.mt;
  document.querySelectorAll('.mtabs button').forEach(x=>x.setAttribute('aria-selected',x===b));$('#board').hidden=mtab!=='pedidos';$('#mesas').hidden=mtab!=='mesas';$('#stock').hidden=mtab!=='stock';$('#promo').hidden=mtab!=='promo';renderBoard()});
-$('#stk').addEventListener('click',e=>{const b=e.target.closest('[data-out]');if(!b)return;S.out=S.out||{};const L=S.out[filter]=S.out[filter]||[],id=b.dataset.out,i=L.indexOf(id);
+$('#stk').addEventListener('click',e=>{const b=e.target.closest('[data-out]');if(!b)return;if(REAL_M){realMDo('pan_agotado',{p_codigo:b.dataset.out,p_agotado:!outManual(b.dataset.out,filter)});return}S.out=S.out||{};const L=S.out[filter]=S.out[filter]||[],id=b.dataset.out,i=L.indexOf(id);
  if(i<0)L.push(id);else L.splice(i,1);logAdd('stock',(i<0?'Marcó agotado: ':'Volvió a estar disponible: ')+P[id].n);save();render()});
 $('#pm-pick').addEventListener('click',e=>{const a=e.target.closest('[data-pp]'),m=e.target.closest('[data-pm]');if(a)pmSel[a.dataset.pp]=(pmSel[a.dataset.pp]||0)+1;if(m&&!--pmSel[m.dataset.pm])delete pmSel[m.dataset.pm];if(a||m)renderPromoTab()});
 $('#pm-p').addEventListener('input',renderPromoTab);
@@ -1353,7 +1357,8 @@ $('#perms').addEventListener('click',e=>{const b=e.target.closest('[data-ps]');i
 $('#tables').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;mdet=+b.dataset.t;mdPm='Efectivo';renderDet();$('#mdet').hidden=false});
 $('#md-x').onclick=()=>{$('#mdet').hidden=true;mdet=null};
 $('#mdet').addEventListener('click',e=>{const pmb=e.target.closest('[data-mdpm]');if(pmb){mdPm=pmb.dataset.mdpm;renderDet();return}if(e.target.id==='mdet'){$('#mdet').hidden=true;mdet=null;return}
- const a=e.target.closest('[data-att]');if(a){const c=S.calls.find(c=>c.id===+a.dataset.att),sn=snap('calls',[c]);c.done=true;save();render();offerUndo(`Mesa ${c.mesa}: moza atendida`,sn);return}
+ const a=e.target.closest('[data-att]');if(a&&REAL_M){realMDo('pan_llamado_ok',{p_llamado:+a.dataset.att});return}if(a){const c=S.calls.find(c=>c.id===+a.dataset.att),sn=snap('calls',[c]);c.done=true;save();render();offerUndo(`Mesa ${c.mesa}: moza atendida`,sn);return}
+ if(e.target.closest('#md-close')&&REAL_M){realMDo('pan_cobrar',{p_mesa:mdet,p_medio:mdPm});$('#mdet').hidden=true;mdet=null;return}
  if(e.target.closest('#md-close')){const m=mdet,sn=mesaSnap(filter,m);closeMesa(filter,m,mdPm);save();render();offerUndo(`Mesa ${m}: cobrada y liberada`,sn)}});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#mdet').hidden){$('#mdet').hidden=true;mdet=null}});
 new MutationObserver(L=>{for(const m of L){const el=m.target;if(el.classList.contains('sheet')&&!el.hidden&&el.id!=='welcome'){const ph=$('.phone').getBoundingClientRect();if(ph.top<0)scrollTo({top:scrollY+ph.top-8,behavior:'smooth'});el.scrollTop=0}}}).observe($('.phone'),{attributes:true,attributeFilter:['hidden'],subtree:true});
@@ -1499,7 +1504,8 @@ $('#d-cfg').addEventListener('change',e=>{const t=e.target;S.cfg=S.cfg||{};
  if(t.id==='cf-clubN'){S.cfg.clubN=Math.min(12,Math.max(3,+t.value||6));logAdd('ajustes','Tarjeta de sellos: '+S.cfg.clubN+' sellos para el premio');save();render();renderClubCfg(true)}
  else if(t.id==='cf-clubP'){const v=t.value.trim();if(v){S.cfg.clubPrize=v.slice(0,80);logAdd('ajustes','Premio de la tarjeta: '+S.cfg.clubPrize);save();render()}}
  else if(t.dataset.lf){S.cfg.loc=S.cfg.loc||{};S.cfg.loc[lcSuc]=Object.assign({},S.cfg.loc[lcSuc],{[t.dataset.lf]:t.value.trim()});logAdd('ajustes',`Datos de ${SUC[lcSuc]} actualizados`,lcSuc);save();render()}});
-if(REAL_TOK){realStart()}else{
+if(REAL_TOK){queueMicrotask(realStart)}else if(REAL_M){queueMicrotask(realMStart)}else{realFatal('Escaneá el QR de tu mesa','Para ver la carta y pedir, escaneá el código QR que está en tu mesa.')}
+if(false){
 load();if(!S.day)seed();if(!S.calls)S.calls=[];if(!S.out)S.out={};if(!S.promos)S.promos={};if(!S.perm)S.perm={};if(!S.hid)S.hid={};if(!S.dpromos)S.dpromos=[];if(!S.menu)S.menu={edits:{},hidden:[],added:[]};if(!S.club)S.club=seedClub();if(!S.link)S.link={};if(!S.lastStamp)S.lastStamp={};applyMenu();
 renderCats();renderItems();route();render();
 setInterval(()=>{renderBoard();remindCheck();if(cur==='cliente'&&!$('#track').hidden)renderTrack()},15000);
@@ -1744,6 +1750,41 @@ function salTick(){{const tb=document.querySelector('[data-dt="sal"]');if(tb)tb.
    const old=m.n;m.n=v;err.textContent='';if(v!==old)salSave(`Cambió el número de la mesa ${old} a ${v} (${SUC[slSuc]})`);salSvg();salSide()}});
 }
 
+/* ===== Sistema real: mostrador (entra con la clave de su sucursal) ===== */
+const RTM={tok:null,busy:false,key:REAL_M?'pan-mt:'+REAL_M[1]+'/'+REAL_M[2]:''};
+function realBase(){return {orders:[],bills:[],calls:[],seq:0,day:new Date().toDateString(),cfg:{pay:'Ninguna',feat:{wifi:false,info:false,club:false,bday:false,sug:false}},out:{},promos:{},perm:{},hid:{},dpromos:[],menu:{edits:{},hidden:[],added:[]},club:null,link:{},lastStamp:{}}}
+function realMApply(d){const suc=d.sucursal.slug;
+ BIZ=BIZS=esc(d.negocio.nombre);$('#biz-n').textContent=d.negocio.nombre;$('#biz-s').textContent='Mostrador · '+d.sucursal.nombre;document.title='Mostrador · '+d.negocio.nombre;
+ Object.keys(SUC).forEach(k=>delete SUC[k]);SUC[suc]=esc(d.sucursal.nombre);filter=suc;panel='mostrador-'+suc;auth[panel]=true;
+ realCarta(d.carta);S.out={[suc]:d.carta.agotados||[]};
+ S.perm={[suc]:{make:false,del:'no'}};S.cfg.salon=d.sucursal.salon?{[suc]:d.sucursal.salon}:{};
+ S.orders=d.pedidos.map(p=>{p.items.forEach(x=>{if(!P[x.c])P[x.c]={n:esc(x.n),p:x.p}});const t=Date.parse(p.t);
+  return {id:p.id,suc,mesa:p.mesa,items:p.items.map(x=>{const it={id:x.c,q:x.q,p:x.p};if(x.o)it.op=x.o;return it}),note:p.nota||'',status:p.estado,paid:p.pagado||p.cancelado,pm:p.medio||undefined,t,prep:p.estado>=1?t:undefined,done:p.estado===3?t:null,canceled:p.cancelado?{why:p.motivo||'',t}:null}});
+ S.bills=d.cuentas.map(c=>({id:c.id,suc,mesa:c.mesa,method:c.medio,total:c.total,tip:c.propina,t:Date.parse(c.t),done:c.cobrada}));
+ S.calls=d.llamados.map(l=>({id:l.id,suc,mesa:l.mesa,why:l.motivo||undefined,t:Date.parse(l.t),done:false}));
+ const pt=document.querySelector('[data-mt="promo"]');if(pt)pt.style.display='none';}
+function realMLoginView(msg){panel='mostrador-'+REAL_M[2];$('#lg-t').textContent='Mostrador';$('#pin').value='';$('#lg-err').textContent=msg||'';
+ const i=$('#pin');i.inputMode='numeric';i.maxLength=6;i.classList.remove('pw');$('#lg-h').textContent='Acceso solo para el personal. Ingresá la clave de la sucursal.';view('login');$('#pin').focus()}
+function realMRoute(){if(RTM.tok){$('#m-title').textContent='Pedidos de las mesas · '+SUC[filter];view('mostrador')}else realMLoginView()}
+async function realMSync(force){if((RTM.busy&&!force)||!RTM.tok)return;RTM.busy=true;
+ try{realMApply(await rpc('pan_mostrador',{p_token:RTM.tok}));if(cur!=='mostrador')realMRoute();render()}
+ catch(e){if(/sesión venció/.test(e.message)){RTM.tok=null;try{localStorage.removeItem(RTM.key)}catch(x){}realMLoginView('La sesión venció. Volvé a poner la clave.')}}
+ finally{RTM.busy=false}}
+async function realMLogin(){const pin=$('#pin').value.trim();$('#lg-err').textContent='';
+ try{const r=await rpc('pan_mostrador_entrar',{p_negocio:REAL_M[1],p_sucursal:REAL_M[2],p_pin:pin});
+  if(!r||r.error){$('#lg-err').textContent=(r&&r.error)||'Clave incorrecta';$('#pin').value='';return}
+  RTM.tok=r.token;try{localStorage.setItem(RTM.key,r.token)}catch(x){}await realMSync(true);seen=null}
+ catch(e){$('#lg-err').textContent=e.message}}
+async function realMOut(){const t=RTM.tok;RTM.tok=null;try{localStorage.removeItem(RTM.key)}catch(x){}try{await rpc('pan_mostrador_salir',{p_token:t})}catch(e){}$('#toast').hidden=true;realMLoginView()}
+async function realMDo(fn,args){try{await rpc(fn,Object.assign({p_token:RTM.tok},args));await realMSync(true)}
+ catch(e){if(/sesión venció/.test(e.message)){RTM.tok=null;realMLoginView('La sesión venció. Volvé a poner la clave.');return}toast(e.message,'x');realMSync(true)}}
+async function realMStart(){S=realBase();$('#sample')&&($('#sample').textContent='');$('#foot-n')&&($('#foot-n').textContent='Sistema de pedidos hecho por Alephia');
+ try{RTM.tok=localStorage.getItem(RTM.key)}catch(e){}
+ renderCats();
+ if(RTM.tok)await realMSync(true);else realMLoginView();
+ setInterval(()=>realMSync(),3000);setInterval(()=>{if(cur==='mostrador'){renderBoard();remindCheck()}},15000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)realMSync()})}
+
 /* ===== Sistema real: conexión de la mesa con el servidor ===== */
 let RT={busy:false,sig:'',fail:0};
 function realMsg(t,p){$('#pt-t').textContent=t;$('#pt-p').textContent=p||'';$('#ptoast').hidden=false}
@@ -1752,7 +1793,15 @@ function realApply(d){
  BIZ=BIZS=esc(d.negocio.nombre);$('#biz-n').textContent=$('#biz-w').textContent=d.negocio.nombre;$('#biz-s').textContent='Carta · Sucursal '+d.sucursal.nombre;document.title=d.negocio.nombre+' · Carta';
  const suc=d.sucursal.slug;Object.keys(SUC).forEach(k=>delete SUC[k]);SUC[suc]=esc(d.sucursal.nombre);
  where={suc,mesa:d.mesa};
- const C=d.carta,sig=JSON.stringify([C.productos,C.promos]);
+ realCarta(d.carta);
+ const C=d.carta;
+ S.out={[suc]:C.agotados||[]};
+ S.orders=d.pedidos.map(p=>{p.items.forEach(x=>{if(!P[x.c])P[x.c]={n:esc(x.n),p:x.p}});
+  return {id:p.id,suc,mesa:d.mesa,items:p.items.map(x=>{const it={id:x.c,q:x.q,p:x.p};if(x.o)it.op=x.o;return it}),note:p.nota||'',status:p.estado,paid:false,t:Date.parse(p.t),mine:true,canceled:p.cancelado?{why:p.motivo||''}:null}});
+ S.bills=d.cuenta?[{id:d.cuenta.id,suc,mesa:d.mesa,method:d.cuenta.medio,total:d.cuenta.total,t:Date.now(),done:false}]:[];
+ S.calls=(S.calls||[]).filter(c=>Date.now()-c.t<120000);
+}
+function realCarta(C){const sig=JSON.stringify([C.productos,C.promos]);
  if(sig!==RT.sig){RT.sig=sig;
   MENU0.length=0;Object.keys(OPTS).forEach(k=>delete OPTS[k]);Object.keys(PCOMP).forEach(k=>delete PCOMP[k]);PROMOS.length=0;
   const cats=new Map();
@@ -1762,11 +1811,6 @@ function realApply(d){
   C.promos.forEach(x=>{PROMOS.push([x.c,esc(x.n),esc(x.d||''),x.p,x.o||x.p,x.img]);P[x.c]={n:esc(x.n),p:x.p};IMG[x.c]=x.img;PCOMP[x.c]=x.comp||{}});
   S.menu={edits:{},hidden:[],added:[],gf:C.productos.filter(x=>x.gf).map(x=>x.c)};applyMenu();
   if(cat>=MENU.length)cat=0;renderCats()}
- S.out={[suc]:C.agotados||[]};
- S.orders=d.pedidos.map(p=>{p.items.forEach(x=>{if(!P[x.c])P[x.c]={n:esc(x.n),p:x.p}});
-  return {id:p.id,suc,mesa:d.mesa,items:p.items.map(x=>{const it={id:x.c,q:x.q,p:x.p};if(x.o)it.op=x.o;return it}),note:p.nota||'',status:p.estado,paid:false,t:Date.parse(p.t),mine:true,canceled:p.cancelado?{why:p.motivo||''}:null}});
- S.bills=d.cuenta?[{id:d.cuenta.id,suc,mesa:d.mesa,method:d.cuenta.medio,total:d.cuenta.total,t:Date.now(),done:false}]:[];
- S.calls=(S.calls||[]).filter(c=>Date.now()-c.t<120000);
 }
 async function realSync(){if(RT.busy||document.hidden)return;RT.busy=true;
  try{realApply(await rpc('pan_mesa',{p_token:REAL_TOK}));RT.fail=0;renderItems();render()}
