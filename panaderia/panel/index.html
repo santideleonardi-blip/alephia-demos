@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panel de la dueña</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: la libreta de la dueña, ordenada y tranquila: ve el día de un vistazo y cambia un precio en dos toques
+   IDEA: mismo horno que la carta y el mostrador (corteza, manteca, crema), pero en modo trabajo
+   PICTURE: barra marrón arriba con el nombre de la panadería, pestañas grandes, tarjetas crema con números claros
+   COLOUR and TYPE: corteza #6b3a17, manteca #f4c24a, crema #fbf6ef; Nunito como el resto del sistema
+   LAYOUT: una columna en el celu, dos o tres en la compu; formularios cortos, una acción por fila */
+:root{color-scheme:light;--bg:#fffdf9;--ink:#2a1a0e;--soft:#7a6656;--crust:#6b3a17;--butter:#f4c24a;--red:#c8432f;--card:#fbf6ef;--line:#eadfd2;--ok:#2f8f5b}
+*{box-sizing:border-box;min-width:0}
+input[type=checkbox]{accent-color:var(--crust)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:800;background:var(--card);border:1px solid var(--line)}
+button.pri{background:var(--crust);color:#fff;border-color:var(--crust)}
+button.but{background:var(--butter);color:#2a1a0e;border-color:var(--butter)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--butter);outline-offset:2px}
+input,select,textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#fff;width:100%}
+label{display:grid;gap:4px;font-size:14px;color:var(--soft);font-weight:700}
+h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.top{background:var(--crust);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top .t{flex:1;line-height:1.2}.top .t b{display:block;font-size:20px;font-weight:900}.top .t small{opacity:.8}
+.top select{width:auto;min-width:180px;background:#fff;color:var(--ink)}
+.top button{background:var(--butter);border-color:var(--butter);color:#2a1a0e}
+.wrap{width:min(1100px,100%);margin:0 auto;padding:20px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.tabs button[aria-selected=true]{background:var(--crust);color:#fff;border-color:var(--crust)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
+.big{font-size:30px;font-weight:900}
+.soft{color:var(--soft)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.msg{padding:10px 14px;border-radius:12px;background:#eef7f1;color:var(--ok);font-weight:700}
+.msg.err{background:#fbeceb;color:var(--red)}
+.login{max-width:420px;margin:8vh auto;padding:0 20px}
+.login .card{display:grid;gap:12px}
+.links{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.links button{background:none;border:0;min-height:36px;padding:0;color:var(--crust);text-decoration:underline;font-weight:700}
+/* carta */
+.cat{margin-top:22px}.cat h3{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin-bottom:8px}
+.prod{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) 130px auto;gap:8px;align-items:end;padding:10px 0;border-bottom:1px solid var(--line)}
+.prod .flags{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px;font-weight:700}
+.prod .flags label{display:flex;gap:6px;align-items:center;color:var(--ink)}.prod .flags input{width:20px;min-height:20px}
+.prod.off{opacity:.6}
+.prod .save[data-dirty=false]{visibility:hidden}
+@media(max-width:760px){.prod{grid-template-columns:1fr 1fr}.prod .d{grid-column:1/-1}}
+/* sucursales */
+.suc{display:grid;gap:14px}
+.qrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px}
+.qrs a{display:block;text-align:center;padding:8px;border:1px solid var(--line);border-radius:10px;color:var(--crust);font-weight:800;text-decoration:none;background:#fff}
+.code{font-family:ui-monospace,monospace;font-size:14px;word-break:break-all;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.log li{padding:8px 0;border-bottom:1px solid var(--line);list-style:none}.log ul{margin:0;padding:0}
+.bar{height:10px;border-radius:6px;background:var(--butter)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--crust);color:#fff;padding:12px 18px;border-radius:14px;font-weight:800;z-index:9}
+</style>
+</head>
+<body>
+
+<!-- Ingreso -->
+<section id="v-login" class="login" hidden>
+  <div class="card">
+    <h1 id="lg-t">Panel de la dueña</h1>
+    <p class="soft" id="lg-h" style="margin:0">Entrá con el email y la contraseña de tu cuenta.</p>
+    <label>Email<input id="lg-mail" type="email" autocomplete="email" required></label>
+    <label id="lg-pwl">Contraseña<input id="lg-pw" type="password" autocomplete="current-password" minlength="8" required></label>
+    <div class="msg" id="lg-msg" hidden></div>
+    <button class="pri" id="lg-go">Entrar</button>
+    <div class="links"><button id="lg-sw">Crear mi cuenta</button><button id="lg-fg">Me olvidé la contraseña</button></div>
+  </div>
+</section>
+
+<!-- Nueva contraseña (link del mail) -->
+<section id="v-reset" class="login" hidden>
+  <div class="card">
+    <h1>Elegí tu nueva contraseña</h1>
+    <label>Nueva contraseña (mínimo 8, con letras y números)<input id="rs-pw" type="password" autocomplete="new-password" minlength="8"></label>
+    <div class="msg" id="rs-msg" hidden></div>
+    <button class="pri" id="rs-go">Guardar</button>
+  </div>
+</section>
+
+<!-- Sin panadería asignada -->
+<section id="v-none" class="login" hidden>
+  <div class="card"><h1>Tu cuenta está lista</h1><p class="soft" style="margin:0">Todavía no tiene una panadería asignada. Avisale a Alephia con este email: <b id="none-mail"></b></p><button id="none-out">Salir</button></div>
+</section>
+
+<!-- App -->
+<div id="v-app" hidden>
+  <header class="top">
+    <div class="t"><b id="n-nombre"></b><small>Panel de la dueña</small></div>
+    <select id="n-pick" aria-label="Panadería" hidden></select>
+    <button id="out">Salir</button>
+  </header>
+  <main class="wrap">
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="hoy" aria-selected="true">Hoy</button>
+      <button role="tab" data-tab="carta" aria-selected="false">Carta</button>
+      <button role="tab" data-tab="suc" aria-selected="false">Sucursales</button>
+      <button role="tab" data-tab="reg" aria-selected="false">Registro</button>
+    </nav>
+
+    <section id="p-hoy">
+      <div class="row" style="justify-content:space-between;margin-bottom:14px"><h2>Ventas del día</h2><input type="date" id="h-dia" style="width:auto" aria-label="Día"></div>
+      <div class="grid" id="h-suc"></div>
+      <div class="grid" style="margin-top:14px"><div class="card"><h3>Cómo pagaron</h3><div id="h-med" style="margin-top:8px"></div></div><div class="card"><h3>Lo más pedido</h3><div id="h-top" style="margin-top:8px"></div></div></div>
+    </section>
+
+    <section id="p-carta" hidden>
+      <div class="row" style="justify-content:space-between"><h2>Carta y precios</h2><p class="soft" style="margin:0">Los cambios se ven en las mesas al instante.</p></div>
+      <div id="c-list"></div>
+      <form class="card" id="c-new" style="margin-top:22px;display:grid;gap:10px">
+        <h3>Agregar un producto</h3>
+        <div class="grid">
+          <label>Categoría<input id="cn-cat" list="cn-cats" required maxlength="40"><datalist id="cn-cats"></datalist></label>
+          <label>Nombre<input id="cn-n" required maxlength="60"></label>
+          <label>Precio<input id="cn-p" type="number" min="0" max="10000000" step="10" required inputmode="numeric"></label>
+        </div>
+        <label>Descripción (opcional)<input id="cn-d" maxlength="140"></label>
+        <div class="msg" id="cn-msg" hidden></div>
+        <div><button class="pri">Agregar a la carta</button></div>
+      </form>
+    </section>
+
+    <section id="p-suc" hidden><h2 style="margin-bottom:14px">Sucursales</h2><div class="suc" id="s-list"></div></section>
+
+    <section id="p-reg" hidden><h2 style="margin-bottom:14px">Registro de cambios</h2><div class="card log"><ul id="r-list"></ul></div></section>
+  </main>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+{
+const SB_URL='https://xgawrnhjuuzzaqsiujdb.supabase.co',SB_KEY='sb_publishable_v9qKPRFt9jINLdcuxBgMPA_oI2txgEz';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Number(n||0).toLocaleString('es-AR');
+const base=location.origin+location.pathname.replace(/panel\/?(index\.html)?$/,'');
+let negs=[],neg=null,D=null,tab='hoy',mode='in',tt;
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,2600)}
+function show(v){['v-login','v-reset','v-none','v-app'].forEach(x=>$('#'+x).hidden=x!==v)}
+function msg(id,t,err){const m=$(id);m.textContent=t;m.className='msg'+(err?' err':'');m.hidden=!t}
+async function rpc(fn,args){const {data,error}=await sb.rpc(fn,args||{});if(error)throw new Error(error.message);return data}
+
+/* ---------- Ingreso ---------- */
+function loginMode(m){mode=m;$('#lg-t').textContent=m==='up'?'Crear mi cuenta':m==='fg'?'Recuperar contraseña':'Panel de la dueña';
+ $('#lg-h').textContent=m==='up'?'Usá el mismo email que le pasaste a Alephia.':m==='fg'?'Te mandamos un mail para elegir una contraseña nueva.':'Entrá con el email y la contraseña de tu cuenta.';
+ $('#lg-pwl').hidden=m==='fg';$('#lg-pw').autocomplete=m==='up'?'new-password':'current-password';$('#lg-go').textContent=m==='up'?'Crear cuenta':m==='fg'?'Mandarme el mail':'Entrar';
+ $('#lg-sw').textContent=m==='in'?'Crear mi cuenta':'Ya tengo cuenta';msg('#lg-msg','')}
+$('#lg-sw').onclick=()=>loginMode(mode==='in'?'up':'in');
+$('#lg-fg').onclick=()=>loginMode('fg');
+const pwOk=p=>p.length>=8&&/[a-zA-Z]/.test(p)&&/\d/.test(p);
+$('#lg-go').onclick=async()=>{const mail=$('#lg-mail').value.trim(),pw=$('#lg-pw').value;msg('#lg-msg','');
+ if(!/^\S+@\S+\.\S+$/.test(mail)){msg('#lg-msg','Revisá el email',1);return}
+ $('#lg-go').disabled=true;
+ try{
+  if(mode==='fg'){const {error}=await sb.auth.resetPasswordForEmail(mail,{redirectTo:location.origin+location.pathname});if(error)throw error;msg('#lg-msg','Listo. Revisá tu mail (y la carpeta de spam).');return}
+  if(mode==='up'){if(!pwOk(pw)){msg('#lg-msg','La contraseña tiene que tener al menos 8 caracteres, con letras y números.',1);return}
+   const {error}=await sb.auth.signUp({email:mail,password:pw,options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;msg('#lg-msg','Te mandamos un mail para confirmar la cuenta. Después entrá desde acá.');return}
+  const {error}=await sb.auth.signInWithPassword({email:mail,password:pw});if(error)throw new Error(/confirm/i.test(error.message)?'Primero confirmá tu email con el link que te mandamos.':'Email o contraseña incorrectos.');
+  await enter()}
+ catch(e){msg('#lg-msg',e.message||'No se pudo. Probá de nuevo.',1)}finally{$('#lg-go').disabled=false}};
+$('#lg-pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('#lg-go').click()});
+$('#rs-go').onclick=async()=>{const pw=$('#rs-pw').value;if(!pwOk(pw)){msg('#rs-msg','Mínimo 8 caracteres, con letras y números.',1);return}
+ const {error}=await sb.auth.updateUser({password:pw});if(error){msg('#rs-msg',error.message,1);return}history.replaceState(null,'',location.pathname);toast('Contraseña guardada');enter()};
+async function out(){try{await sb.auth.signOut()}catch(e){}neg=null;D=null;loginMode('in');show('v-login')}
+$('#out').onclick=out;$('#none-out').onclick=out;
+
+async function enter(){const {data}=await sb.auth.getUser();const u=data&&data.user;if(!u){loginMode('in');show('v-login');return}
+ try{await rpc('pan_reclamar')}catch(e){}
+ negs=await rpc('pan_mis_negocios')||[];
+ if(!negs.length){$('#none-mail').textContent=u.email;show('v-none');return}
+ let last=null;try{last=localStorage.getItem('pan-duena-neg')}catch(e){}
+ neg=negs.find(n=>n.id===last)||negs[0];
+ $('#n-pick').hidden=negs.length<2;$('#n-pick').innerHTML=negs.map(n=>`<option value="${esc(n.id)}">${esc(n.nombre)}</option>`).join('');$('#n-pick').value=neg.id;
+ show('v-app');await loadNeg()}
+$('#n-pick').onchange=async()=>{neg=negs.find(n=>n.id===$('#n-pick').value);try{localStorage.setItem('pan-duena-neg',neg.id)}catch(e){}await loadNeg()};
+
+async function loadNeg(){try{D=await rpc('pan_duena',{p_negocio:neg.id})}catch(e){toast(e.message);return}
+ $('#n-nombre').textContent=D.negocio.nombre;document.title='Panel · '+D.negocio.nombre;renderTab()}
+
+/* ---------- Pestañas ---------- */
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;
+ document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));['hoy','carta','suc','reg'].forEach(k=>$('#p-'+k).hidden=k!==tab);renderTab()});
+function renderTab(){if(!D)return;if(tab==='hoy')loadHoy();if(tab==='carta')renderCarta();if(tab==='suc')renderSuc();if(tab==='reg')loadReg()}
+
+/* ---------- Hoy ---------- */
+const hoyStr=()=>new Date(Date.now()-3*3600e3).toISOString().slice(0,10);
+$('#h-dia').value=hoyStr();$('#h-dia').max=hoyStr();$('#h-dia').onchange=loadHoy;
+async function loadHoy(){let r;try{r=await rpc('pan_resumen',{p_negocio:neg.id,p_dia:$('#h-dia').value||null})}catch(e){toast(e.message);return}
+ $('#h-suc').innerHTML=r.sucursales.map(s=>`<div class="card"><h3>${esc(s.nombre)}</h3><div class="big num">${money(s.vendido)}</div>
+  <div class="soft">${s.pedidos} pedidos · ${s.mesas} mesas${s.cancelados?` · ${s.cancelados} cancelados`:''}</div><div class="soft">Cobrado: <span class="num">${money(s.cobrado)}</span></div></div>`).join('');
+ const med=Object.entries(r.medios||{}),mx=Math.max(1,...med.map(m=>m[1]));
+ $('#h-med').innerHTML=med.length?med.map(([k,v])=>`<div style="margin:6px 0"><div class="row" style="justify-content:space-between"><span>${esc(k)}</span><b class="num">${money(v)}</b></div><div class="bar" style="width:${Math.round(v/mx*100)}%"></div></div>`).join(''):'<p class="soft">Todavía no hay ventas.</p>';
+ $('#h-top').innerHTML=r.top.length?r.top.map(t=>`<div class="row" style="justify-content:space-between;padding:4px 0"><span>${esc(t.n)}</span><b class="num">${t.q}</b></div>`).join(''):'<p class="soft">Todavía no hay pedidos.</p>'}
+setInterval(()=>{if(D&&tab==='hoy'&&!document.hidden&&$('#h-dia').value===hoyStr())loadHoy()},30000);
+
+/* ---------- Carta ---------- */
+function renderCarta(){const cats=[...new Set(D.productos.map(p=>p.cat))];
+ $('#cn-cats').innerHTML=cats.map(c=>`<option value="${esc(c)}">`).join('');
+ $('#c-list').innerHTML=cats.map(c=>`<div class="cat"><h3>${esc(c)}</h3>${D.productos.filter(p=>p.cat===c).map(p=>`
+  <div class="prod${p.oculto?' off':''}" data-id="${esc(p.c)}">
+   <label>Nombre<input data-f="n" value="${esc(p.n)}" maxlength="60"></label>
+   <label class="d">Descripción<input data-f="d" value="${esc(p.d)}" maxlength="140"></label>
+   <label>Precio<input data-f="p" type="number" min="0" max="10000000" step="10" value="${p.p}" inputmode="numeric"></label>
+   <div class="flags"><label><input type="checkbox" data-f="vis" ${p.oculto?'':'checked'}>En la carta</label><label><input type="checkbox" data-f="gf" ${p.gf?'checked':''}>Sin TACC</label><button class="pri save" data-dirty="false">Guardar</button></div>
+  </div>`).join('')}</div>`).join('')}
+$('#c-list').addEventListener('input',e=>{const r=e.target.closest('.prod');if(r)r.querySelector('.save').dataset.dirty='true'});
+$('#c-list').addEventListener('change',e=>{const r=e.target.closest('.prod');if(r)r.querySelector('.save').dataset.dirty='true'});
+$('#c-list').addEventListener('click',async e=>{const b=e.target.closest('.save');if(!b)return;const r=b.closest('.prod'),p=D.productos.find(x=>x.c===r.dataset.id);
+ const v=f=>r.querySelector(`[data-f="${f}"]`);const n=v('n').value.trim(),pr=Math.round(+v('p').value);
+ if(!n){toast('El producto necesita un nombre');return}if(!(pr>=0)){toast('Revisá el precio');return}
+ b.disabled=true;
+ try{await rpc('pan_producto_guardar',{p_negocio:neg.id,p:{c:p.c,cat:p.cat,n,d:v('d').value.trim(),p:pr,img:p.img,foto:p.foto,gf:v('gf').checked,oculto:!v('vis').checked,op:p.op,orden:p.orden}});
+  toast('Guardado: '+n);await loadNeg()}catch(er){toast(er.message)}finally{b.disabled=false}});
+const slug=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,24)||'prod';
+$('#c-new').addEventListener('submit',async e=>{e.preventDefault();const cat=$('#cn-cat').value.trim(),n=$('#cn-n').value.trim(),pr=Math.round(+$('#cn-p').value);
+ if(!cat||!n||!(pr>=0)){msg('#cn-msg','Completá categoría, nombre y precio',1);return}
+ let c=slug(n),i=2;while(D.productos.some(p=>p.c===c))c=slug(n).slice(0,20)+'-'+i++;
+ const ord=Math.max(0,...D.productos.filter(p=>p.cat===cat).map(p=>p.orden),...(D.productos.some(p=>p.cat===cat)?[]:D.productos.map(p=>p.orden)))+1;
+ try{await rpc('pan_producto_guardar',{p_negocio:neg.id,p:{c,cat,n,d:$('#cn-d').value.trim(),p:pr,img:'cup',gf:false,oculto:false,op:[],orden:ord}});
+  $('#c-new').reset();msg('#cn-msg','Agregado: '+n);await loadNeg()}catch(er){msg('#cn-msg',er.message,1)}});
+
+/* ---------- Sucursales ---------- */
+function renderSuc(){$('#s-list').innerHTML=D.sucursales.map(s=>{const ml=base+'#mostrador/'+D.negocio.slug+'/'+s.slug;return `<div class="card" data-s="${esc(s.id)}">
+  <h3 style="font-size:22px">${esc(s.nombre)}</h3>
+  <div class="grid" style="margin-top:12px">
+   <div style="display:grid;gap:8px"><b>Link del mostrador</b><div class="code">${esc(ml)}</div><div class="row"><button data-copy="${esc(ml)}">Copiar link</button><a href="${esc(ml)}" target="_blank" rel="noopener" style="color:var(--crust);font-weight:800">Abrir</a></div></div>
+   <div style="display:grid;gap:8px"><b>Clave del mostrador</b><span class="soft">${s.tiene_clave?'Tiene clave. Si la cambiás, se cierran los mostradores abiertos.':'Todavía no tiene clave.'}</span>
+    <div class="row"><input data-pin type="password" inputmode="numeric" maxlength="6" placeholder="4 a 6 números" style="width:150px" autocomplete="new-password" aria-label="Nueva clave de ${esc(s.nombre)}"><button class="pri" data-setpin>Cambiar clave</button></div></div>
+  </div>
+  <div style="margin-top:14px"><div class="row" style="justify-content:space-between"><b>QR de las mesas (${s.mesas.length})</b><button class="but" data-print>Imprimir carteles</button></div>
+   <div class="qrs" style="margin-top:8px">${s.mesas.map(m=>`<a href="${esc(base+'#m-'+m.token)}" target="_blank" rel="noopener">Mesa ${m.n}</a>`).join('')}</div></div>
+ </div>`}).join('')}
+$('#s-list').addEventListener('click',async e=>{const c=e.target.closest('[data-copy]');if(c){try{await navigator.clipboard.writeText(c.dataset.copy);toast('Link copiado')}catch(x){prompt('Copiá el link:',c.dataset.copy)}return}
+ const card=e.target.closest('[data-s]');if(!card)return;const s=D.sucursales.find(x=>x.id===card.dataset.s);
+ if(e.target.closest('[data-setpin]')){const i=card.querySelector('[data-pin]'),pin=i.value.trim();if(!/^\d{4,6}$/.test(pin)){toast('La clave tiene que tener de 4 a 6 números');return}
+  try{await rpc('pan_set_clave',{p_sucursal:s.id,p_pin:pin});i.value='';toast('Clave de '+s.nombre+' cambiada');await loadNeg()}catch(er){toast(er.message)}return}
+ if(e.target.closest('[data-print]'))printQR(s)});
+function qrSvg(t){const q=qrcode(0,'M');q.addData(t);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true})}
+function printQR(s){const w=window.open('','_blank');if(!w){toast('Permití las ventanas emergentes para imprimir');return}
+ const cards=s.mesas.map(m=>`<div class="c"><div class="b">${esc(D.negocio.nombre)}</div><div class="q">${qrSvg(base+'#m-'+m.token)}</div><div class="m">Mesa ${m.n}</div><div class="h">Escaneá, mirá la carta y pedí desde tu celu</div></div>`).join('');
+ w.document.write(`<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>Carteles QR · ${esc(s.nombre)}</title><style>body{margin:0;font-family:Nunito,system-ui,sans-serif;color:#2a1a0e}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm;padding:10mm}.c{border:2px solid #6b3a17;border-radius:6mm;padding:6mm;text-align:center;break-inside:avoid}.b{font-weight:900;font-size:16pt}.q{width:42mm;margin:4mm auto}.q svg{width:100%;height:auto;display:block}.m{font-weight:900;font-size:22pt}.h{font-size:10pt;color:#7a6656}@media print{.g{padding:0}}</style><div class="g">${cards}</div><script>onload=()=>print()<\/script></html>`);w.document.close()}
+
+/* ---------- Registro ---------- */
+async function loadReg(){let r;try{r=await rpc('pan_registro_ver',{p_negocio:neg.id})}catch(e){toast(e.message);return}
+ $('#r-list').innerHTML=r.length?r.map(x=>`<li><b>${esc(new Date(x.t).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}</b> · ${esc(x.quien)}${x.suc?' ('+esc(x.suc)+')':''}<br><span class="soft">${esc(x.texto)}</span></li>`).join(''):'<li class="soft">Todavía no hay cambios.</li>'}
+
+/* ---------- Arranque ---------- */
+sb.auth.onAuthStateChange((ev)=>{if(ev==='PASSWORD_RECOVERY')show('v-reset')});
+(async()=>{if(/type=recovery/.test(location.hash)){show('v-reset');return}const {data}=await sb.auth.getSession();if(data.session)enter();else{loginMode('in');show('v-login')}})();
+}
+</script>
+</body>
+</html>
