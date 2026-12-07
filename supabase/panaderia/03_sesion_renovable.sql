@@ -1,0 +1,4 @@
+-- 7/12/2026: la sesión del mostrador se renueva sola mientras se usa (cada consulta del mostrador
+-- la extiende a 12 h); vence recién tras 12 h sin uso. La dueña corta todas cambiando la clave.
+-- Ver migración "panaderia_sesion_se_renueva" en Supabase: pan._renovar(), pan_mostrador() (volatile)
+-- y pan_mostrador_entrar() con vencimiento inicial de 12 h.
