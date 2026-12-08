@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Panel de la dueña</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link href="../vendor/nunito.css" rel="stylesheet">
 <style>
 /* VOICE: la libreta de la dueña, ordenada y tranquila: ve el día de un vistazo y cambia un precio en dos toques
    IDEA: mismo horno que la carta y el mostrador (corteza, manteca, crema), pero en modo trabajo
@@ -219,8 +218,8 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
 </div>
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="../vendor/supabase.js"></script>
+<script src="../vendor/qrcode.js"></script>
 <script>
 {
 const SB_URL='https://xgawrnhjuuzzaqsiujdb.supabase.co',SB_KEY='sb_publishable_v9qKPRFt9jINLdcuxBgMPA_oI2txgEz';

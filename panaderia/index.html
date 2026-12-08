@@ -11,8 +11,7 @@
 <meta name="alephia:descripcion" content="El cliente pide y paga desde su mesa, el mostrador recibe las comandas al instante y la dueña ve ventas y caja de todas sus sucursales.">
 <meta name="alephia:color" content="#C9792F">
 <meta name="alephia:orden" content="3">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link href="vendor/nunito.css" rel="stylesheet">
 <style>
 /* VOICE: cálida, de barrio, clara para cualquier dueño de panadería
    IDEA: la comanda de papel del mostrador, pasada al celular
@@ -1586,7 +1585,7 @@ function salDoor(L){const s=L.door.side,h=s==='n'||s==='s',E=salEdges(L),e=E.fin
 
 /* motor 3D compartido (mostrador y vista previa de la dueña) */
 var P3LIB={st:0,cb:[]};
-function p3Lib(cb){if(window.THREE){cb(true);return}P3LIB.cb.push(cb);if(P3LIB.st)return;P3LIB.st=1;const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+function p3Lib(cb){if(window.THREE){cb(true);return}P3LIB.cb.push(cb);if(P3LIB.st)return;P3LIB.st=1;const sc=document.createElement('script');sc.src='vendor/three.min.js';
  sc.onload=()=>P3LIB.cb.splice(0).forEach(f=>f(true));sc.onerror=()=>{P3LIB.st=0;P3LIB.cb.splice(0).forEach(f=>f(false))};document.head.appendChild(sc)}
 function p3Dark(){const t=document.documentElement.dataset.theme;return t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)}
 function p3Tag(txt,bg,fg,w){const c=document.createElement('canvas');c.width=w;c.height=96;const g=c.getContext('2d');
