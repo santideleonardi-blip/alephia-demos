@@ -1,0 +1,11 @@
+-- Nota: aplicado en Supabase como migraciones
+--   panaderia_club_celular_con_15   (pan._celu acepta "351 15 555 1234")
+--   panaderia_club_movs_orden       (movimientos ordenados por id)
+--   panaderia_club_cambios_anunciados:
+--     * premios.prox y cfg.club_prox guardan cambios programados
+--     * pan._club_al_dia aplica los vencidos (se llama al leer, canjear y cobrar)
+--     * pan._club_mejora: si el cambio favorece al cliente (o no hay clientes) se aplica ya;
+--       si lo perjudica se programa para la medianoche del 8.º día y se anuncia en "Mi tarjeta"
+--     * pan_club_guardar y pan_premio_guardar devuelven {programado}
+--     * pan_club_info y pan_club_config devuelven 'cambios'
+--     * La Hornada: vencimiento 3 meses sin venir

@@ -128,7 +128,7 @@ a{color:var(--crust)}
 <h2>4. Vencimiento</h2>
 <p id="club-vence">El vencimiento de los puntos figura en "Mi tarjeta".</p>
 <h2>5. Cambios en la tarjeta</h2>
-<p>La panadería puede cambiar los escalones y los premios. <b>Los puntos que ya juntaste se respetan siempre.</b> Los cambios se informan en "Mi tarjeta".</p>
+<p>La panadería puede cambiar los escalones, los premios y el vencimiento. <b>Los puntos que ya juntaste se respetan siempre.</b> Los cambios que te favorecen (más puntos, premios nuevos o más baratos, vencimiento más largo) se aplican enseguida. Los que te perjudican (menos puntos, premios más caros, con otro nombre o que dejan de estar, vencimiento más corto) se anuncian en "Mi tarjeta" con la fecha en que empiezan, al menos 7 días antes; hasta esa fecha sigue todo como estaba.</p>
 <h2>6. Avisos por WhatsApp</h2>
 <p>Son opcionales y se eligen por separado: "hace mucho que no venís", saludo de cumpleaños y novedades y promos. Los manda la panadería desde su WhatsApp, solo a quienes los marcaron. Podés cambiarlos cuando quieras desde "Mi tarjeta" o pidiéndoselo a la panadería.</p>
 <h2>7. Tu tarjeta en el celular y la baja</h2>
@@ -204,7 +204,7 @@ function render(d){
  const h=document.createElement('b');h.textContent='Responsable de los datos: ';resp.append(h);
  if(L.razon){resp.append(`${L.razon} (${biz}), CUIT ${L.cuit}, domicilio en ${L.domicilio}. Contacto: `);const a=document.createElement('a');a.href='mailto:'+L.email;a.textContent=L.email;resp.append(a,'.')}
  else resp.append(biz+'. Pedile al personal los datos de contacto del local.');
- {const v=document.getElementById('club-vence'),m=+d.vence_meses||0;v.textContent=m?'Los puntos vencen si pasan '+m+' meses sin que hagas una compra con tu tarjeta. Cada compra vuelve a contar el plazo desde cero.':'En esta panadería los puntos no vencen.';document.getElementById('club-off').hidden=!!d.club}
+ {const v=document.getElementById('club-vence'),m=+d.vence_meses||0;v.textContent=m?'Los puntos vencen si pasan '+m+(m===1?' mes':' meses')+' sin que hagas una compra con tu tarjeta. Cada compra vuelve a contar el plazo desde cero.':'En esta panadería los puntos no vencen.';document.getElementById('club-off').hidden=!!d.club}
  const p=document.createElement('p');p.style.margin='8px 0 0';p.className='soft';p.textContent='Proveedor del sistema y encargado del tratamiento: Alephia (alephia.dev).';resp.append(p)}
 if(/^[a-z0-9-]{3,40}$/.test(slug)){
  fetch(SB_URL+'/rest/v1/rpc/pan_legal',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_slug:slug})})

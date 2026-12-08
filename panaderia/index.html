@@ -734,6 +734,7 @@ img.mini.ph{width:30px;height:30px;flex:none;border-radius:8px;object-fit:cover}
 .rc-esc{display:grid;gap:6px}.rc-esc div{display:flex;justify-content:space-between;gap:10px;background:var(--bg);border-radius:12px;padding:10px 12px;font-size:15px}
 .rc-pr{display:grid;gap:8px}.rc-pr>div{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:10px 12px}.rc-pr>div.ok{border-color:#f4c24a;background:#fff8e6}.rc-pr button{grid-column:1/-1}.rc-pr small{grid-column:1/-1;color:var(--soft);font-weight:700}
 .rc-top{text-align:center;display:grid;gap:6px}.rc-top small{font-weight:800;color:var(--soft)}.rc-n{font-size:46px;line-height:1}.rc-st{font-size:14px;font-weight:700}
+.rc-cam{background:#fff3d6!important;box-shadow:inset 0 0 0 2px #f4c24a}.rc-cam ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}
 .rc-mv{display:grid;gap:6px;font-size:14px}.rc-mv div{display:flex;justify-content:space-between;gap:10px}.rc-mv .neg{color:#b5482c}
 #rc-tj{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;font-weight:700}#rc-tj:empty{display:none}#rc-tj span.tj{background:#fff3d6;border-radius:999px;padding:6px 6px 6px 12px;display:inline-flex;gap:8px;align-items:center}#rc-tj button{min-height:32px;border:0;border-radius:999px;padding:0 10px;background:#fff;font-weight:800;cursor:pointer}
 .ilinks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -1876,14 +1877,21 @@ function rcEsc(I){return `<div class="rc-esc">${(I.escalones||[]).map(e=>`<div><
 function rcPrem(I,pts){const L=I.premios||[];if(!L.length)return '<p class="shint" style="margin:0">Todavía no hay premios cargados.</p>';
  return `<div class="rc-pr">${L.map(p=>{const ok=pts!=null&&pts>=p.puntos,id=String(p.id).replace(/[^a-f0-9-]/g,'');
   return `<div class="${ok?'ok':''}"><span>${esc(p.nombre)}</span><b>${+p.puntos} pts</b>${pts==null?'':ok?(I.mesa_abierta?`<button class="big" data-rc="canje" data-id="${id}">${RC.ask===id?'¿Confirmás? Tocá de nuevo':'Canjear'}</button>`:''):`<small>Te faltan ${p.puntos-pts} puntos</small>`}</div>`}).join('')}</div>`}
+function rcFecha(t){return new Date(t).toLocaleDateString('es-AR',{day:'numeric',month:'long',timeZone:'America/Argentina/Cordoba'})}
+function rcCambios(I){const C=I.cambios||{},L=[];
+ if(C.config){const c=C.config,f=rcFecha(c.desde);
+  L.push(`<li><b>Desde el ${f}</b>, los puntos por compra pasan a ser: ${(c.escalones||[]).map(e=>`desde ${money(+e.desde)} suma ${+e.puntos}`).join('; ')}.${(+c.vence_meses||0)!==(+I.vence_meses||0)?(+c.vence_meses?` Los puntos van a vencer si pasan ${+c.vence_meses} ${+c.vence_meses===1?'mes':'meses'} sin que vengas.`:' Los puntos dejan de vencer.'):''}</li>`)}
+ (C.premios||[]).forEach(x=>{const a=x.antes,d=x.despues,f=rcFecha(d.desde);
+  L.push(`<li><b>Desde el ${f}</b>, ${d.activo===false?`el premio "${esc(a.nombre)}" deja de estar disponible`:`el premio "${esc(a.nombre)}"${d.nombre!==a.nombre?` pasa a ser "${esc(d.nombre)}"`:''}${+d.puntos!==+a.puntos?` pasa a costar ${+d.puntos} puntos (hoy ${+a.puntos})`:''}`}.</li>`)});
+ return L.length?`<div class="ifc rc-cam"><h3 style="margin:0">📢 Cambios que vienen</h3><ul>${L.join('')}</ul><p class="shint" style="margin:0;font-size:13px">Hasta esa fecha sigue todo como está. Los puntos que ya tenés no se tocan.</p></div>`:''}
 function rcMsg(){return (RC.err?`<p class="err" style="margin:0">${esc(RC.err)}</p>`:'')+(RC.msg?`<p class="okmsg">${esc(RC.msg)}</p>`:'')}
 function rcHtml(){const I=RC.info,c=RC.card;
  if(!I)return '<h2>Tu tarjeta de puntos</h2><div class="ifc"><p>Cargando…</p></div>';
  if(!I.activo)return '<h2>Tarjeta de puntos</h2><div class="ifc"><p>Este local todavía no tiene tarjeta de puntos.</p></div>';
- const vence=I.vence_meses?`<p class="shint" style="margin:0;font-size:13px">Los puntos vencen si pasan ${+I.vence_meses} meses sin que vengas.</p>`:'';
+ const vence=I.vence_meses?`<p class="shint" style="margin:0;font-size:13px">Los puntos vencen si pasan ${+I.vence_meses} ${+I.vence_meses===1?'mes':'meses'} sin que vengas.</p>`:'';
  const bases=`<a class="lnk" style="display:block;text-align:center;margin-top:6px" href="${rcLegal()}" target="_blank" rel="noopener">Privacidad y bases de la tarjeta de puntos</a>`;
  if(!c)return `<h2>Tu tarjeta de puntos</h2>
-  <div class="ifc"><p style="margin:0">Sumás puntos <b>desde tu primera compra</b>, según lo que gastás:</p>${rcEsc(I)}<h3 style="margin:6px 0 0">Premios</h3>${rcPrem(I,null)}${vence}</div>
+  ${rcCambios(I)}<div class="ifc"><p style="margin:0">Sumás puntos <b>desde tu primera compra</b>, según lo que gastás:</p>${rcEsc(I)}<h3 style="margin:6px 0 0">Premios</h3>${rcPrem(I,null)}${vence}</div>
   <form class="ifc clf" id="clf"><label for="cl-n">Tu nombre</label><input class="in" id="cl-n" maxlength="40" autocomplete="given-name" required>
   <label for="cl-ph">Tu celular (WhatsApp)</label><input class="in" id="cl-ph" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="Ej.: 351 555 1234" required>
   <label>Tu cumpleaños (opcional)</label><div class="two"><select class="in" id="cl-bd" aria-label="Día"><option value="">Día</option>${Array.from({length:31},(_,i)=>`<option>${i+1}</option>`).join('')}</select><select class="in" id="cl-bm" aria-label="Mes"><option value="">Mes</option>${MESES.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('')}</select></div>
@@ -1898,7 +1906,7 @@ function rcHtml(){const I=RC.info,c=RC.card;
  const av=(k,t,dis)=>`<label class="chk"><input type="checkbox" data-rcav="${k}" ${c.avisos[k]?'checked':''} ${dis?'disabled':''}><span>${t}</span></label>`;
  const mv=(c.movs||[]).slice(0,5).map(m=>`<div><span>${m.tipo==='suma'?(m.compra?'Compra de '+money(+m.compra):'Compra'):m.tipo==='canje'?'Canje: '+esc(m.detalle||''):esc(m.detalle||'Ajuste')}</span><b class="${m.puntos<0?'neg':''}">${m.puntos>0?'+':''}${+m.puntos}</b></div>`).join('');
  return `<h2>Hola, ${esc(c.nombre.split(' ')[0])} 👋</h2>
-  <div class="ifc rc-top"><small>Tus puntos</small><b class="rc-n num">${+c.puntos}</b><span class="rc-st">${st}</span></div>${rcMsg()}
+  <div class="ifc rc-top"><small>Tus puntos</small><b class="rc-n num">${+c.puntos}</b><span class="rc-st">${st}</span></div>${rcMsg()}${rcCambios(I)}
   <div class="ifc"><h3 style="margin:0">Premios</h3>${rcPrem(I,c.puntos)}${I.mesa_abierta?'':'<p class="shint" style="margin:0;font-size:13px">Para canjear, primero la moza tiene que confirmar tu mesa.</p>'}</div>
   <div class="ifc"><h3 style="margin:0">Cómo sumar</h3>${rcEsc(I)}${vence}</div>
   <div class="ifc"><h3 style="margin:0">Avisos por WhatsApp</h3><p class="shint" style="margin:0;font-size:13px">Al ${esc(c.celu)}. Marcá solo lo que quieras recibir.</p>
