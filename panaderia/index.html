@@ -996,7 +996,7 @@ function renderItems(){const pb=pendingBill();
  $('#promos').innerHTML=PR.map(([id,n,d,p,o])=>`<div class="pr ${isOut(id)?'out':''}"><span class="save">Ahorrás ${money(o-p)}</span>${picH(id)}<div class="tx"><b>${n}</b><small>${d}</small></div><div class="foot"><div class="pp"><b class="price">${money(p)}</b><s class="price">${money(o)}</s></div>${qtyH(id,n)}</div></div>`).join('');
  if(pb){$('#items').innerHTML='<div class="locked"><b>Ya pediste la cuenta</b><p>Si querés algo más, avisale a la moza.</p><button class="ghost" id="see-bill">Ver la cuenta</button></div>';$('#bar').hidden=true;$('#mybar').hidden=true;$('#review').hidden=true;return}
  const card=([id,n,d,p])=>`<div class="it ${isOut(id)?'out':''}">${picH(id)}<div class="tx"><b>${n}${gfB(id)}</b><small>${d}</small><div class="price" style="font-weight:800">${money(p)}</div>${extH(id)}</div>${qtyH(id,n)}</div>`;
- $('#items').innerHTML=gfOnly?'<p class="gfnote">Productos sin TACC, elaborados aparte. Si tenés dudas, preguntale a la moza.</p>'+MENU.map(m=>{const L=m.i.filter(([id])=>isGF(id));return L.length?`<h3 class="ch">${m.c}</h3>`+L.map(card).join(''):''}).join(''):MENU[cat].i.map(card).join('');
+ $('#items').innerHTML=gfOnly?'<p class="gfnote">La marca Sin TACC la carga el local. <b>Si sos celíaco o tenés alguna alergia, avisale siempre al personal antes de pedir</b> y confirmá cómo se elabora.</p>'+MENU.map(m=>{const L=m.i.filter(([id])=>isGF(id));return L.length?`<h3 class="ch">${m.c}</h3>`+L.map(card).join(''):''}).join(''):MENU[cat].i.map(card).join('');
  const n=Object.values(cart).reduce((a,b)=>a+b,0),t=Object.entries(cart).reduce((s,[k,q])=>s+unitP(k)*q,0);
  $('#bar').hidden=!n;const op=openOrders();$('#mybar').hidden=!!n||!op.length;$('#my-t').textContent=money(op.reduce((s,o)=>s+total(o),0));$('#bar-n').textContent=`Ver mi pedido (${n})`;{const c=$('.bcup');c.style.setProperty('--lv',Math.min(1,.15+.15*n));c.classList.toggle('full',n>=6);if(n>lastN){c.classList.remove('pop');void c.getBBox();c.classList.add('pop')}lastN=n}$('#bar-t').textContent=money(t)}
 function renderReview(){const e=Object.entries(cart);$('#rv-list').innerHTML=e.map(([k,q])=>{const n=P[baseId(k)].n,ol=opLabel(k);return `<div class="rvi">${picH(baseId(k))}<div class="tx"><b>${n}</b>${ol?`<small class="op">${ol}</small>`:''}<span class="price">${money(unitP(k)*q)}</span></div><div class="qty"><button class="m" data-m="${k}" aria-label="Quitar ${n}">−</button><span>${q}</span><button data-p="${k}" aria-label="Agregar ${n}">+</button></div></div>`}).join('');
@@ -1764,7 +1764,7 @@ function realMApply(d){const suc=d.sucursal.slug;
  S.calls=d.llamados.map(l=>({id:l.id,suc,mesa:l.mesa,why:l.motivo||undefined,t:Date.parse(l.t),done:false}));
  const pt=document.querySelector('[data-mt="promo"]');if(pt)pt.style.display='none';}
 function realMLoginView(msg){panel='mostrador-'+REAL_M[2];$('#lg-t').textContent='Mostrador';$('#pin').value='';$('#lg-err').textContent=msg||'';
- const i=$('#pin');i.inputMode='numeric';i.maxLength=6;i.classList.remove('pw');$('#lg-h').textContent='Acceso solo para el personal. Ingresá la clave de la sucursal.';view('login');$('#pin').focus()}
+ const i=$('#pin');i.inputMode='numeric';i.maxLength=6;i.classList.remove('pw');$('#lg-h').textContent='Acceso solo para el personal. Ingresá la clave de la sucursal. ';{const a=document.createElement('a');a.href='legal/?n='+encodeURIComponent(REAL_M[1])+'#servicio';a.target='_blank';a.rel='noopener';a.textContent='Condiciones y privacidad';a.style.color='inherit';$('#lg-h').append(a)}view('login');$('#pin').focus()}
 function realMRoute(){if(RTM.tok){$('#m-title').textContent='Pedidos de las mesas · '+SUC[filter];view('mostrador')}else realMLoginView()}
 async function realMSync(force){if((RTM.busy&&!force)||!RTM.tok)return;RTM.busy=true;
  try{realMApply(await rpc('pan_mostrador',{p_token:RTM.tok}));if(cur!=='mostrador')realMRoute();render()}
@@ -1790,7 +1790,7 @@ let RT={busy:false,sig:'',fail:0};
 function realMsg(t,p){$('#pt-t').textContent=t;$('#pt-p').textContent=p||'';$('#ptoast').hidden=false}
 function realFatal(t,p){document.body.innerHTML='<main style="min-height:100vh;display:grid;place-items:center;padding:24px;text-align:center;font-family:system-ui,sans-serif;background:#fbf4ea;color:#3a2414"><div><h1 style="font-size:26px;margin:0 0 8px"></h1><p style="margin:0;color:#7a5a44"></p></div></main>';document.querySelector('h1').textContent=t;document.querySelector('p').textContent=p}
 function realApply(d){
- BIZ=BIZS=esc(d.negocio.nombre);$('#biz-n').textContent=$('#biz-w').textContent=d.negocio.nombre;$('#biz-s').textContent='Carta · Sucursal '+d.sucursal.nombre;document.title=d.negocio.nombre+' · Carta';
+ RT.slug=d.negocio.slug;BIZ=BIZS=esc(d.negocio.nombre);$('#biz-n').textContent=$('#biz-w').textContent=d.negocio.nombre;$('#biz-s').textContent='Carta · Sucursal '+d.sucursal.nombre;document.title=d.negocio.nombre+' · Carta';
  const suc=d.sucursal.slug;Object.keys(SUC).forEach(k=>delete SUC[k]);SUC[suc]=esc(d.sucursal.nombre);
  where={suc,mesa:d.mesa};
  realCarta(d.carta);
@@ -1818,9 +1818,17 @@ async function realSync(){if(RT.busy||document.hidden)return;RT.busy=true;
  finally{RT.busy=false}}
 async function realStart(){
  S={orders:[],bills:[],calls:[],seq:0,day:new Date().toDateString(),cfg:{pay:'Ninguna',feat:{wifi:false,info:false,club:false,bday:false,sug:false}},out:{},promos:{},perm:{},hid:{},dpromos:[],menu:{edits:{},hidden:[],added:[]},club:null,link:{},lastStamp:{}};
- $('#sample')&&($('#sample').hidden=true);$('#foot-n').textContent='Sistema de pedidos hecho por Alephia';
+ $('#sample')&&($('#sample').hidden=true);
  try{realApply(await rpc('pan_mesa',{p_token:REAL_TOK}))}
  catch(e){if(/Mesa no encontrada/.test(e.message))realFatal('Este QR ya no está activo','Pedile a la moza la carta o un QR nuevo.');else realFatal('No pudimos cargar la carta','Revisá la conexión a internet y volvé a escanear el QR.');return}
+ {const f=$('#foot-n'),lk='legal/?n='+encodeURIComponent(RT.slug||'');f.textContent='Sistema de pedidos hecho por Alephia · ';const a=document.createElement('a');a.href=lk+'#privacidad';a.target='_blank';a.rel='noopener';a.textContent='Términos y privacidad';a.style.color='inherit';f.append(a);
+  let seenA=false;try{seenA=localStorage.getItem('pan-aviso-v1')==='1'}catch(e){}
+  if(!seenA){const b=document.createElement('div');b.setAttribute('role','region');b.setAttribute('aria-label','Aviso de privacidad');
+   b.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:60;background:#2a1a0e;color:#fff;border-radius:16px;padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font:600 14px/1.4 Nunito,system-ui,sans-serif;box-shadow:0 8px 30px #0005';
+   const t=document.createElement('span');t.style.flex='1 1 220px';t.textContent='Para pedir no te pedimos datos personales y no usamos cookies de publicidad ni seguimiento. ';
+   const l=document.createElement('a');l.href=lk+'#privacidad';l.target='_blank';l.rel='noopener';l.textContent='Ver privacidad';l.style.color='#f4c24a';t.append(l);
+   const ok=document.createElement('button');ok.textContent='Entendido';ok.style.cssText='min-height:44px;padding:0 16px;border:0;border-radius:12px;background:#f4c24a;color:#2a1a0e;font-weight:800;cursor:pointer';
+   ok.onclick=()=>{try{localStorage.setItem('pan-aviso-v1','1')}catch(e){}b.remove()};b.append(t,ok);document.body.append(b)}}
  renderCats();renderItems();route();render();
  setInterval(realSync,4000);setInterval(()=>{if(cur==='cliente'&&!$('#track').hidden)renderTrack()},15000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)realSync()})}

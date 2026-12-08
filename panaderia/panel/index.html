@@ -44,6 +44,8 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
 .msg.err{background:#fbeceb;color:var(--red)}
 .login{max-width:420px;margin:8vh auto;padding:0 20px}
 .login .card{display:grid;gap:12px}
+.chk{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-weight:600}.chk input{width:22px;min-height:22px;margin-top:2px;flex:none}
+.foot{margin:40px 0 10px;text-align:center;font-size:14px}.foot a{color:var(--crust)}
 .links{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .links button{background:none;border:0;min-height:36px;padding:0;color:var(--crust);text-decoration:underline;font-weight:700}
 /* carta */
@@ -73,6 +75,7 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
     <p class="soft" id="lg-h" style="margin:0">Entrá con el email y la contraseña de tu cuenta.</p>
     <label>Email<input id="lg-mail" type="email" autocomplete="email" required></label>
     <label id="lg-pwl">Contraseña<input id="lg-pw" type="password" autocomplete="current-password" minlength="8" required></label>
+    <label id="lg-acl" class="chk" hidden><input type="checkbox" id="lg-ac"> <span>Leí y acepto los <a href="../legal/#terminos" target="_blank" rel="noopener">Términos</a>, la <a href="../legal/#privacidad" target="_blank" rel="noopener">Privacidad</a> y las <a href="../legal/#servicio" target="_blank" rel="noopener">Condiciones del servicio</a>.</span></label>
     <div class="msg" id="lg-msg" hidden></div>
     <button class="pri" id="lg-go">Entrar</button>
     <div class="links"><button id="lg-sw">Crear mi cuenta</button><button id="lg-fg">Me olvidé la contraseña</button></div>
@@ -86,6 +89,19 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
     <label>Nueva contraseña (mínimo 8, con letras y números)<input id="rs-pw" type="password" autocomplete="new-password" minlength="8"></label>
     <div class="msg" id="rs-msg" hidden></div>
     <button class="pri" id="rs-go">Guardar</button>
+  </div>
+</section>
+
+<!-- Aceptar condiciones -->
+<section id="v-terms" class="login" hidden>
+  <div class="card">
+    <h1>Antes de empezar</h1>
+    <p style="margin:0">Para usar el sistema tenés que aceptar las condiciones. Explican qué hace Alephia, qué le corresponde a tu panadería y cómo se cuidan los datos de tus clientes.</p>
+    <p style="margin:0"><a href="../legal/#servicio" target="_blank" rel="noopener">Leer las Condiciones del servicio</a> · <a href="../legal/#privacidad" target="_blank" rel="noopener">Privacidad</a></p>
+    <label class="chk"><input type="checkbox" id="tm-ac"> <span>Leí y acepto las Condiciones del servicio (versión 1) en nombre de mi panadería.</span></label>
+    <div class="msg" id="tm-msg" hidden></div>
+    <button class="pri" id="tm-go">Aceptar y entrar</button>
+    <button id="tm-out">Salir</button>
   </div>
 </section>
 
@@ -131,9 +147,26 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
       </form>
     </section>
 
-    <section id="p-suc" hidden><h2 style="margin-bottom:14px">Sucursales</h2><div class="suc" id="s-list"></div></section>
+    <section id="p-suc" hidden>
+      <form class="card" id="lg-form" style="display:grid;gap:10px;margin-bottom:18px">
+        <h3 style="font-size:22px">Datos legales de la panadería</h3>
+        <p class="soft" style="margin:0">Se muestran a tus clientes en <a id="lg-link" target="_blank" rel="noopener">Términos y privacidad</a>, que es obligatorio por la Ley 25.326. Usá los datos reales del titular del local.</p>
+        <div class="grid">
+          <label>Razón social o titular<input id="lf-r" maxlength="100" required></label>
+          <label>CUIT<input id="lf-c" inputmode="numeric" maxlength="13" placeholder="20-12345678-9" required></label>
+        </div>
+        <div class="grid">
+          <label>Domicilio<input id="lf-d" maxlength="150" required></label>
+          <label>Email para consultas de clientes<input id="lf-e" type="email" maxlength="120" required></label>
+        </div>
+        <div class="msg" id="lf-msg" hidden></div>
+        <div><button class="pri">Guardar datos legales</button></div>
+        <p class="soft" style="margin:0;font-size:14px">Si usás la tarjeta de sellos (guarda nombres y teléfonos), inscribí esa base en el Registro Nacional de Bases de Datos de la AAIP: es un trámite gratis por Trámites a Distancia.</p>
+      </form>
+      <h2 style="margin-bottom:14px">Sucursales</h2><div class="suc" id="s-list"></div></section>
 
     <section id="p-reg" hidden><h2 style="margin-bottom:14px">Registro de cambios</h2><div class="card log"><ul id="r-list"></ul></div></section>
+    <p class="foot"><a href="../legal/#servicio" target="_blank" rel="noopener">Condiciones del servicio</a> · <a href="../legal/#privacidad" target="_blank" rel="noopener">Privacidad</a></p>
   </main>
 </div>
 <div class="toast" id="toast" hidden role="status"></div>
@@ -150,7 +183,7 @@ const money=n=>'$'+Number(n||0).toLocaleString('es-AR');
 const base=location.origin+location.pathname.replace(/panel\/?(index\.html)?$/,'');
 let negs=[],neg=null,D=null,tab='hoy',mode='in',tt;
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,2600)}
-function show(v){['v-login','v-reset','v-none','v-app'].forEach(x=>$('#'+x).hidden=x!==v)}
+function show(v){['v-login','v-reset','v-none','v-app','v-terms'].forEach(x=>$('#'+x).hidden=x!==v)}
 function msg(id,t,err){const m=$(id);m.textContent=t;m.className='msg'+(err?' err':'');m.hidden=!t}
 async function rpc(fn,args){const {data,error}=await sb.rpc(fn,args||{});if(error)throw new Error(error.message);return data}
 
@@ -158,7 +191,7 @@ async function rpc(fn,args){const {data,error}=await sb.rpc(fn,args||{});if(erro
 function loginMode(m){mode=m;$('#lg-t').textContent=m==='up'?'Crear mi cuenta':m==='fg'?'Recuperar contraseña':'Panel de la dueña';
  $('#lg-h').textContent=m==='up'?'Usá el mismo email que le pasaste a Alephia.':m==='fg'?'Te mandamos un mail para elegir una contraseña nueva.':'Entrá con el email y la contraseña de tu cuenta.';
  $('#lg-pwl').hidden=m==='fg';$('#lg-pw').autocomplete=m==='up'?'new-password':'current-password';$('#lg-go').textContent=m==='up'?'Crear cuenta':m==='fg'?'Mandarme el mail':'Entrar';
- $('#lg-sw').textContent=m==='in'?'Crear mi cuenta':'Ya tengo cuenta';msg('#lg-msg','')}
+ $('#lg-sw').textContent=m==='in'?'Crear mi cuenta':'Ya tengo cuenta';$('#lg-acl').hidden=m!=='up';msg('#lg-msg','')}
 $('#lg-sw').onclick=()=>loginMode(mode==='in'?'up':'in');
 $('#lg-fg').onclick=()=>loginMode('fg');
 const pwOk=p=>p.length>=8&&/[a-zA-Z]/.test(p)&&/\d/.test(p);
@@ -167,7 +200,7 @@ $('#lg-go').onclick=async()=>{const mail=$('#lg-mail').value.trim(),pw=$('#lg-pw
  $('#lg-go').disabled=true;
  try{
   if(mode==='fg'){const {error}=await sb.auth.resetPasswordForEmail(mail,{redirectTo:location.origin+location.pathname});if(error)throw error;msg('#lg-msg','Listo. Revisá tu mail (y la carpeta de spam).');return}
-  if(mode==='up'){if(!pwOk(pw)){msg('#lg-msg','La contraseña tiene que tener al menos 8 caracteres, con letras y números.',1);return}
+  if(mode==='up'){if(!$('#lg-ac').checked){msg('#lg-msg','Para crear la cuenta tenés que aceptar los términos y las condiciones.',1);return}if(!pwOk(pw)){msg('#lg-msg','La contraseña tiene que tener al menos 8 caracteres, con letras y números.',1);return}
    const {error}=await sb.auth.signUp({email:mail,password:pw,options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;msg('#lg-msg','Te mandamos un mail para confirmar la cuenta. Después entrá desde acá.');return}
   const {error}=await sb.auth.signInWithPassword({email:mail,password:pw});if(error)throw new Error(/confirm/i.test(error.message)?'Primero confirmá tu email con el link que te mandamos.':'Email o contraseña incorrectos.');
   await enter()}
@@ -176,7 +209,9 @@ $('#lg-pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('#lg-go').click(
 $('#rs-go').onclick=async()=>{const pw=$('#rs-pw').value;if(!pwOk(pw)){msg('#rs-msg','Mínimo 8 caracteres, con letras y números.',1);return}
  const {error}=await sb.auth.updateUser({password:pw});if(error){msg('#rs-msg',error.message,1);return}history.replaceState(null,'',location.pathname);toast('Contraseña guardada');enter()};
 async function out(){try{await sb.auth.signOut()}catch(e){}neg=null;D=null;loginMode('in');show('v-login')}
-$('#out').onclick=out;$('#none-out').onclick=out;
+$('#out').onclick=out;$('#none-out').onclick=out;$('#tm-out').onclick=out;
+$('#tm-go').onclick=async()=>{if(!$('#tm-ac').checked){msg('#tm-msg','Tildá la casilla para aceptar.',1);return}
+ $('#tm-go').disabled=true;try{await rpc('pan_aceptar',{p_negocio:neg.id,p_version:TERMS_V});await loadNeg()}catch(e){msg('#tm-msg',e.message,1)}finally{$('#tm-go').disabled=false}};
 
 async function enter(){const {data}=await sb.auth.getUser();const u=data&&data.user;if(!u){loginMode('in');show('v-login');return}
  try{await rpc('pan_reclamar')}catch(e){}
@@ -185,10 +220,14 @@ async function enter(){const {data}=await sb.auth.getUser();const u=data&&data.u
  let last=null;try{last=localStorage.getItem('pan-duena-neg')}catch(e){}
  neg=negs.find(n=>n.id===last)||negs[0];
  $('#n-pick').hidden=negs.length<2;$('#n-pick').innerHTML=negs.map(n=>`<option value="${esc(n.id)}">${esc(n.nombre)}</option>`).join('');$('#n-pick').value=neg.id;
- show('v-app');await loadNeg()}
+ await loadNeg()}
 $('#n-pick').onchange=async()=>{neg=negs.find(n=>n.id===$('#n-pick').value);try{localStorage.setItem('pan-duena-neg',neg.id)}catch(e){}await loadNeg()};
 
-async function loadNeg(){try{D=await rpc('pan_duena',{p_negocio:neg.id})}catch(e){toast(e.message);return}
+const TERMS_V=1;
+async function loadNeg(){
+ try{if(!await rpc('pan_condiciones',{p_negocio:neg.id,p_version:TERMS_V})){$('#tm-ac').checked=false;msg('#tm-msg','');show('v-terms');return}}catch(e){toast(e.message);return}
+ show('v-app');
+ try{D=await rpc('pan_duena',{p_negocio:neg.id})}catch(e){toast(e.message);return}
  $('#n-nombre').textContent=D.negocio.nombre;document.title='Panel · '+D.negocio.nombre;renderTab()}
 
 /* ---------- Pestañas ---------- */
@@ -234,7 +273,8 @@ $('#c-new').addEventListener('submit',async e=>{e.preventDefault();const cat=$('
   $('#c-new').reset();msg('#cn-msg','Agregado: '+n);await loadNeg()}catch(er){msg('#cn-msg',er.message,1)}});
 
 /* ---------- Sucursales ---------- */
-function renderSuc(){$('#s-list').innerHTML=D.sucursales.map(s=>{const ml=base+'#mostrador/'+D.negocio.slug+'/'+s.slug;return `<div class="card" data-s="${esc(s.id)}">
+function renderSuc(){const L=(D.negocio.cfg||{}).legal||{};$('#lf-r').value=L.razon||'';$('#lf-c').value=L.cuit||'';$('#lf-d').value=L.domicilio||'';$('#lf-e').value=L.email||'';$('#lg-link').href='../legal/?n='+encodeURIComponent(D.negocio.slug)+'#privacidad';
+$('#s-list').innerHTML=D.sucursales.map(s=>{const ml=base+'#mostrador/'+D.negocio.slug+'/'+s.slug;return `<div class="card" data-s="${esc(s.id)}">
   <h3 style="font-size:22px">${esc(s.nombre)}</h3>
   <div class="grid" style="margin-top:12px">
    <div style="display:grid;gap:8px"><b>Link del mostrador</b><div class="code">${esc(ml)}</div><div class="row"><button data-copy="${esc(ml)}">Copiar link</button><a href="${esc(ml)}" target="_blank" rel="noopener" style="color:var(--crust);font-weight:800">Abrir</a></div></div>
@@ -253,6 +293,9 @@ function qrSvg(t){const q=qrcode(0,'M');q.addData(t);q.make();return q.createSvg
 function printQR(s){const w=window.open('','_blank');if(!w){toast('Permití las ventanas emergentes para imprimir');return}
  const cards=s.mesas.map(m=>`<div class="c"><div class="b">${esc(D.negocio.nombre)}</div><div class="q">${qrSvg(base+'#m-'+m.token)}</div><div class="m">Mesa ${m.n}</div><div class="h">Escaneá, mirá la carta y pedí desde tu celu</div></div>`).join('');
  w.document.write(`<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>Carteles QR · ${esc(s.nombre)}</title><style>body{margin:0;font-family:Nunito,system-ui,sans-serif;color:#2a1a0e}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm;padding:10mm}.c{border:2px solid #6b3a17;border-radius:6mm;padding:6mm;text-align:center;break-inside:avoid}.b{font-weight:900;font-size:16pt}.q{width:42mm;margin:4mm auto}.q svg{width:100%;height:auto;display:block}.m{font-weight:900;font-size:22pt}.h{font-size:10pt;color:#7a6656}@media print{.g{padding:0}}</style><div class="g">${cards}</div><script>onload=()=>print()<\/script></html>`);w.document.close()}
+
+$('#lg-form').addEventListener('submit',async e=>{e.preventDefault();msg('#lf-msg','');
+ try{await rpc('pan_set_legal',{p_negocio:neg.id,p_razon:$('#lf-r').value,p_cuit:$('#lf-c').value,p_domicilio:$('#lf-d').value,p_email:$('#lf-e').value});msg('#lf-msg','Datos guardados. Ya se ven en Términos y privacidad.');D=await rpc('pan_duena',{p_negocio:neg.id})}catch(er){msg('#lf-msg',er.message,1)}});
 
 /* ---------- Registro ---------- */
 async function loadReg(){let r;try{r=await rpc('pan_registro_ver',{p_negocio:neg.id})}catch(e){toast(e.message);return}
