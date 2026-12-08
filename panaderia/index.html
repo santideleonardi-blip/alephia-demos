@@ -28,6 +28,9 @@ button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px sol
 h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
 .price,.num{white-space:nowrap;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.pc-wait{margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:#fff3d6;color:#7a4a00;font-weight:800;font-size:14px}
+.tk button.conf{background:#e0a526;color:#2a1a0e}
+.eta.wait{display:block;text-align:left}.eta.wait small{display:block}.eta.wait b{display:block;font-size:20px;line-height:1.2;white-space:normal;margin:4px 0}.eta.wait span{display:block;font-size:14px;opacity:.85}
 </style>
 </head>
 <body>
@@ -1009,9 +1012,10 @@ function renderTrack(){const O=openOrders(),L=['Recibido','Preparando tu pedido'
  $('#tr-title').textContent='Tus pedidos · Mesa '+where.mesa;
  if(!O.length){$('#tr-steps').innerHTML='';$('#tr-list').innerHTML='<p style="color:var(--soft)">Todavía no hay pedidos desde esta mesa.</p>';return}
  const o=O[O.length-1],eta=etaOf(o);
+ if(o.conf===false){$('#tr-steps').innerHTML=`<div class="eta wait"><small>Pedido #${o.id} recibido</small><b>Esperando que la moza confirme tu mesa</b><span>Es un toque: apenas pasa por tu mesa, tu pedido va a la cocina.</span></div>`}else{
  const t3=cfgv('steps')===3,LL=t3?['Recibido','Preparando tu pedido','Entregado']:L,ix=st=>t3?[0,1,1,2][st]:st,oi=ix(o.status),last=LL.length-1;
- $('#tr-steps').innerHTML=(eta?`<div class="eta"><small>Tu pedido sale en</small><b>unos ${eta} min</b></div>`:'')+`<p class="lbl">Último pedido · #${o.id}</p>`+LL.map((l,i)=>`<div class="st ${i<oi||oi===last?'done':i===oi?'now':''}"><i>${i===oi&&oi!==last?MCUP:''}</i>${l}</div>`).join('');
- $('#tr-list').innerHTML=O.slice().reverse().map(x=>`<div class="ord"><div class="row"><b>Pedido #${x.id} · ${hhmm(x.t)}</b><span class="chip c${x.status}">${cfgv('steps')===3&&x.status===2?'Preparando':C[x.status]}</span></div>${x.items.map(i=>`<div class="row"><span>${itemTxt(i)}</span><span class="price">${money(line(i))}</span></div>`).join('')}${x.note?`<div class="nt2">${esc(x.note)}</div>`:''}</div>`).join('')+`<div class="row tot"><span>Total de la mesa</span><span class="price">${money(O.reduce((s,x)=>s+total(x),0))}</span></div>`}
+ $('#tr-steps').innerHTML=(eta?`<div class="eta"><small>Tu pedido sale en</small><b>unos ${eta} min</b></div>`:'')+`<p class="lbl">Último pedido · #${o.id}</p>`+LL.map((l,i)=>`<div class="st ${i<oi||oi===last?'done':i===oi?'now':''}"><i>${i===oi&&oi!==last?MCUP:''}</i>${l}</div>`).join('')}
+ $('#tr-list').innerHTML=O.slice().reverse().map(x=>`<div class="ord"><div class="row"><b>Pedido #${x.id} · ${hhmm(x.t)}</b><span class="chip c${x.status}">${x.conf===false?'Por confirmar':cfgv('steps')===3&&x.status===2?'Preparando':C[x.status]}</span></div>${x.items.map(i=>`<div class="row"><span>${itemTxt(i)}</span><span class="price">${money(line(i))}</span></div>`).join('')}${x.note?`<div class="nt2">${esc(x.note)}</div>`:''}</div>`).join('')+`<div class="row tot"><span>Total de la mesa</span><span class="price">${money(O.reduce((s,x)=>s+total(x),0))}</span></div>`}
 function renderWhere(){{const h=new Date().getHours();$('#c-hi').textContent=$('#w-hi').textContent=h>=5&&h<13?'¡Buen día!':h>=13&&h<20?'¡Buenas tardes!':'¡Buenas noches!'}$('#c-mesa').textContent=$('#w-mesa').textContent='Mesa '+where.mesa;$('#w-suc').textContent='Sucursal '+unesc(unesc(SUC[where.suc]));$('#c-suc').textContent='Sucursal '+unesc(unesc(SUC[where.suc]))}
 
 /* La cuenta */
@@ -1102,7 +1106,7 @@ const seenFx=new Set();let fxReady=false;const fresh=k=>{if(seenFx.has(k))return
 function renderBoard(){applyPerm();if(mtab==='promo')renderPromoTab();if(mtab==='mesas')renderTables();if(mtab==='stock')renderStock();renderBills();const act=S.orders.filter(o=>o.status<3&&!o.canceled&&(filter==='todas'||o.suc===filter));
  const t3=cfgv('steps')===3;$('#board').classList.toggle('two',t3);
  $('#board').innerHTML=(t3?[0,1]:[0,1,2]).map(s=>{const L=act.filter(o=>o.status===s||(t3&&s===1&&o.status===2)).sort((a,b)=>a.t-b.t);
- return `<div class="col c${s}"><h3>${ST[s]}<span>${L.length}</span></h3>${L.length?L.map(o=>`<div data-mesa="${o.mesa}" class="tk s${s} ${isLate(o)?'late':''} ${fresh('t'+o.id+'-'+s)}"><div class="row"><div class="mn"><i>${o.mesa}</i><div><small>Mesa</small><span class="meta">#${o.id} · ${hhmm(o.t)}${filter==='todas'?' · '+SUC[o.suc]:''}</span></div></div><span class="ago num">${ago(o.t)}</span></div>${o.printed?'<div class="meta"><span class="prt">Comanda impresa</span></div>':''}<ul>${o.items.map(x=>`<li>${itemTxt(x).replace(/^(\d+) × /,'<b class="q">$1×</b>')}${gfB(x.id)}</li>`).join('')}</ul>${o.note?`<div class="nt">${esc(o.note)}</div>`:''}${cxOpen===o.id?`<div class="cx"><small>¿Por qué se cancela?</small>${CXR.map(w=>`<button data-cxr="${w}" data-id="${o.id}">${w}</button>`).join('')}<button class="lnk" data-cxb>Volver</button></div>`:`<button data-adv="${o.id}">${t3&&s===1?'Entregado a la mesa':NEXT[s]}</button><div class="tkl"><button class="lnk" data-cmd="${o.id}">Ver comanda</button>${s<2?`<button class="lnk" data-cx="${o.id}">Cancelar pedido</button>`:''}</div>`}</div>`).join(''):`<div class="empty">${s===0?'Sin pedidos nuevos':'Nada por acá'}</div>`}</div>`}).join('');fxReady=true;
+ return `<div class="col c${s}"><h3>${ST[s]}<span>${L.length}</span></h3>${L.length?L.map(o=>`<div data-mesa="${o.mesa}" class="tk s${s} ${isLate(o)?'late':''} ${fresh('t'+o.id+'-'+s)}"><div class="row"><div class="mn"><i>${o.mesa}</i><div><small>Mesa</small><span class="meta">#${o.id} · ${hhmm(o.t)}${filter==='todas'?' · '+SUC[o.suc]:''}</span></div></div><span class="ago num">${ago(o.t)}</span></div>${o.printed?'<div class="meta"><span class="prt">Comanda impresa</span></div>':''}<ul>${o.items.map(x=>`<li>${itemTxt(x).replace(/^(\d+) × /,'<b class="q">$1×</b>')}${gfB(x.id)}</li>`).join('')}</ul>${o.note?`<div class="nt">${esc(o.note)}</div>`:''}${o.conf===false&&cxOpen!==o.id?`<div class="pc-wait">Por confirmar: fijate que haya alguien en la mesa ${o.mesa}</div>`:''}${cxOpen===o.id?`<div class="cx"><small>¿Por qué se cancela?</small>${CXR.map(w=>`<button data-cxr="${w}" data-id="${o.id}">${w}</button>`).join('')}<button class="lnk" data-cxb>Volver</button></div>`:`${o.conf===false?`<button class="conf" data-conf="${o.mesa}">Confirmar mesa ${o.mesa}</button>`:`<button data-adv="${o.id}">${t3&&s===1?'Entregado a la mesa':NEXT[s]}</button>`}<div class="tkl"><button class="lnk" data-cmd="${o.id}">Ver comanda</button>${s<2?`<button class="lnk" data-cx="${o.id}">Cancelar pedido</button>`:''}</div>`}</div>`).join(''):`<div class="empty">${s===0?'Sin pedidos nuevos':'Nada por acá'}</div>`}</div>`}).join('');fxReady=true;
  {const b=document.querySelector('[data-mt="pedidos"]');if(b)b.dataset.n=act.filter(o=>o.status===0).length;const m=document.querySelector('[data-mt="mesas"]');if(m)m.dataset.n=S.calls.filter(c=>!c.done&&(filter==='todas'||c.suc===filter)).length+S.bills.filter(x=>!x.done&&(filter==='todas'||x.suc===filter)).length}}
 
 /* Dueña */
@@ -1285,7 +1289,7 @@ $('#w-go').onclick=()=>{const w=$('#welcome'),rm=matchMedia('(prefers-reduced-mo
 $('#pt-ok').onclick=()=>$('#ptoast').hidden=true;
 $('#mybar').onclick=()=>{const o=openOrders().pop();if(!o)return;mine=o.id;renderTrack();$('#track').hidden=false;render()};
 $('#again').onclick=()=>{$('#track').hidden=true;mine=null};
-$('#board').addEventListener('click',e=>{const cm=e.target.closest('[data-cmd]');if(cm){showCmd(+cm.dataset.cmd);return}const cx=e.target.closest('[data-cx]'),cr=e.target.closest('[data-cxr]');
+$('#board').addEventListener('click',e=>{const cm=e.target.closest('[data-cmd]');if(cm){showCmd(+cm.dataset.cmd);return}const cf=e.target.closest('[data-conf]');if(cf&&REAL_M){realMDo('pan_confirmar_mesa',{p_mesa:+cf.dataset.conf});return}const cx=e.target.closest('[data-cx]'),cr=e.target.closest('[data-cxr]');
  if(cx){cxOpen=+cx.dataset.cx;renderBoard();return}if(e.target.closest('[data-cxb]')){cxOpen=null;renderBoard();return}
  if(cr&&REAL_M){cxOpen=null;realMDo('pan_pedido_cancelar',{p_pedido:+cr.dataset.id,p_motivo:cr.dataset.cxr});return}
  if(cr){const o=S.orders.find(x=>x.id===+cr.dataset.id),sn=mesaSnap(o.suc,o.mesa);o.canceled={why:cr.dataset.cxr,t:Date.now()};o.paid=true;cxOpen=null;logAdd('cancel',`Canceló el pedido #${o.id} de la mesa ${o.mesa} (${money(total(o))}): ${cr.dataset.cxr}`);
@@ -1760,7 +1764,7 @@ function realMApply(d){const suc=d.sucursal.slug;
  realCarta(d.carta);S.out={[suc]:d.carta.agotados||[]};
  S.perm={[suc]:{make:false,del:'no'}};S.cfg.salon=d.sucursal.salon?{[suc]:d.sucursal.salon}:{};
  S.orders=d.pedidos.map(p=>{p.items.forEach(x=>{if(!P[x.c])P[x.c]={n:esc(x.n),p:x.p}});const t=Date.parse(p.t);
-  return {id:p.id,suc,mesa:p.mesa,items:p.items.map(x=>{const it={id:x.c,q:x.q,p:x.p};if(x.o)it.op=x.o;return it}),note:p.nota||'',status:p.estado,paid:p.pagado||p.cancelado,pm:p.medio||undefined,t,prep:p.estado>=1?t:undefined,done:p.estado===3?t:null,canceled:p.cancelado?{why:p.motivo||'',t}:null}});
+  return {id:p.id,suc,mesa:p.mesa,items:p.items.map(x=>{const it={id:x.c,q:x.q,p:x.p};if(x.o)it.op=x.o;return it}),note:p.nota||'',status:p.estado,paid:p.pagado||p.cancelado,pm:p.medio||undefined,t,prep:p.estado>=1?t:undefined,done:p.estado===3?t:null,conf:p.confirmado!==false,canceled:p.cancelado?{why:p.motivo||'',t}:null}});
  S.bills=d.cuentas.map(c=>({id:c.id,suc,mesa:c.mesa,method:c.medio,total:c.total,tip:c.propina,t:Date.parse(c.t),done:c.cobrada}));
  S.calls=d.llamados.map(l=>({id:l.id,suc,mesa:l.mesa,why:l.motivo||undefined,t:Date.parse(l.t),done:false}));
  const pt=document.querySelector('[data-mt="promo"]');if(pt)pt.style.display='none';}
@@ -1798,7 +1802,7 @@ function realApply(d){
  const C=d.carta;
  S.out={[suc]:C.agotados||[]};
  S.orders=d.pedidos.map(p=>{p.items.forEach(x=>{if(!P[x.c])P[x.c]={n:esc(x.n),p:x.p}});
-  return {id:p.id,suc,mesa:d.mesa,items:p.items.map(x=>{const it={id:x.c,q:x.q,p:x.p};if(x.o)it.op=x.o;return it}),note:p.nota||'',status:p.estado,paid:false,t:Date.parse(p.t),mine:true,canceled:p.cancelado?{why:p.motivo||''}:null}});
+  return {id:p.id,suc,mesa:d.mesa,items:p.items.map(x=>{const it={id:x.c,q:x.q,p:x.p};if(x.o)it.op=x.o;return it}),note:p.nota||'',status:p.estado,paid:false,t:Date.parse(p.t),mine:true,conf:p.confirmado!==false,canceled:p.cancelado?{why:p.motivo||''}:null}});
  S.bills=d.cuenta?[{id:d.cuenta.id,suc,mesa:d.mesa,method:d.cuenta.medio,total:d.cuenta.total,t:Date.now(),done:false}]:[];
  S.calls=(S.calls||[]).filter(c=>Date.now()-c.t<120000);
 }

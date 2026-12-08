@@ -1,0 +1,8 @@
+-- 7/12/2026 (migración "panaderia_confirmar_mesa_y_bloqueo_por_conexion" en Supabase)
+-- 1) El primer pedido de cada mesa queda "por confirmar" (pan.pedidos.confirmado = false) hasta que el mostrador
+--    llama a pan_confirmar_mesa(pase, mesa), que abre la mesa (pan.mesas.abierta_at) y confirma lo pendiente.
+--    Con la mesa abierta los pedidos entran directo. pan_cobrar cierra la mesa. Máximo 3 pedidos sin confirmar por hora.
+--    pan_pedido_estado no deja avanzar un pedido sin confirmar.
+-- 2) Freno de claves del mostrador por conexión: 8 fallas desde la misma conexión (pan._ip(), lee cf-connecting-ip,
+--    x-real-ip o x-forwarded-for) = 10 min bloqueada solo esa conexión. Freno general de la sucursal: 40 fallas
+--    en 30 min desde cualquier conexión = 10 min. Si el servidor no informa la conexión, se usa "sin-ip" (freno compartido).
