@@ -731,6 +731,11 @@ img.mini.ph{width:30px;height:30px;flex:none;border-radius:8px;object-fit:cover}
 .stampbox{background:#fff3d6;color:#3a2414;border-radius:14px;padding:12px 14px;font-weight:800;display:grid;gap:6px;text-align:center}
 .sugf{display:grid;gap:8px}.sugf textarea{min-height:96px;resize:vertical}
 .okmsg{color:var(--ok);font-weight:800;margin:0}
+.rc-esc{display:grid;gap:6px}.rc-esc div{display:flex;justify-content:space-between;gap:10px;background:var(--bg);border-radius:12px;padding:10px 12px;font-size:15px}
+.rc-pr{display:grid;gap:8px}.rc-pr>div{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:10px 12px}.rc-pr>div.ok{border-color:#f4c24a;background:#fff8e6}.rc-pr button{grid-column:1/-1}.rc-pr small{grid-column:1/-1;color:var(--soft);font-weight:700}
+.rc-top{text-align:center;display:grid;gap:6px}.rc-top small{font-weight:800;color:var(--soft)}.rc-n{font-size:46px;line-height:1}.rc-st{font-size:14px;font-weight:700}
+.rc-mv{display:grid;gap:6px;font-size:14px}.rc-mv div{display:flex;justify-content:space-between;gap:10px}.rc-mv .neg{color:#b5482c}
+#rc-tj{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;font-weight:700}#rc-tj:empty{display:none}#rc-tj span.tj{background:#fff3d6;border-radius:999px;padding:6px 6px 6px 12px;display:inline-flex;gap:8px;align-items:center}#rc-tj button{min-height:32px;border:0;border-radius:999px;padding:0 10px;background:#fff;font-weight:800;cursor:pointer}
 .ilinks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ftg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
 .ftg span{font-weight:700}.ftg small{display:block;color:var(--soft);font-weight:600;font-size:13px}
@@ -1406,7 +1411,7 @@ function applyStamp(ph,suc,mesa){const c=S.club.cards[ph];if(!c)return null;c.v+
 function clubStampOnClose(suc,mesa){if(!S.link||!S.club)return;const k=suc+'-'+mesa,ph=S.link[k];delete S.link[k];if(ph&&feat('club'))applyStamp(ph,suc,mesa)}
 
 function renderHLinks(){const H=$('#hlinks');if(!H)return;const L=[];if(feat('wifi'))L.push('<button data-if="wifi">Wifi</button>');
- if(feat('club')){const c=myCard();L.push(`<button data-if="club">Mi tarjeta${c?` <b>${c.st}/${clubN()}</b>`:''}</button>`)}
+ if(feat('club')){if(REAL_TOK)L.push(`<button data-if="club">Mi tarjeta${RC.card?` <b>${RC.card.puntos} pts</b>`:''}</button>`);else{const c=myCard();L.push(`<button data-if="club">Mi tarjeta${c?` <b>${c.st}/${clubN()}</b>`:''}</button>`)}}
  if(feat('info')||feat('sug'))L.push('<button data-if="info">Info del local</button>');const h=L.join('');if(H.innerHTML!==h)H.innerHTML=h}
 let ifMode='info',ifMsg='',sugSent=false,bdOpen=false;
 let ifPrev=null,delAsk=false,DRAFT={};
@@ -1414,6 +1419,7 @@ function openInfo(m){if(m==='priv'&&!$('#infosheet').hidden)ifPrev=ifMode;else i
 function renderInfo(){const B=$('#if-body'),l=loc(),N=clubN();if(B.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select'))return;if(B.querySelector('#clf')){DRAFT={};B.querySelectorAll('#clf input,#clf select').forEach(i=>DRAFT[i.id]=i.type==='checkbox'?i.checked:i.value)}let h='';
  if(ifMode==='wifi'){h=`<h2>Wifi gratis</h2><div class="ifc"><div class="wfr"><span>Red</span><b>${esc(l.net)}</b><span>Clave</span><b>${esc(l.pass)}</b></div><button class="big" data-copyw>Copiar la clave</button>${ifMsg?`<p class="okmsg">${ifMsg}</p>`:''}</div>
   <div class="ifc wqr">${qrSvg(wifiStr(l))}<span>¿Otro celular? Que lo escanee con la cámara y se conecta solo.</span></div>`}
+ else if(ifMode==='club'&&REAL_TOK){h=rcHtml()}
  else if(ifMode==='club'){const c=myCard();
   if(!c){h=`<h2>Tu tarjeta de sellos</h2><div class="ifc"><p>Cada vez que venís sumás un sello. Con <b>${N} sellos</b> te regalamos: <b>${esc(clubPrize())}</b>.</p><div class="dots">${Array.from({length:N},(_,i)=>`<i class="${i===N-1?'gift':''}">${i===N-1?'🎁':i+1}</i>`).join('')}</div></div>
    <form class="ifc clf" id="clf"><label for="cl-n">Tu nombre</label><input class="in" id="cl-n" maxlength="40" autocomplete="given-name" required><label for="cl-ph">Tu WhatsApp</label><input class="in" id="cl-ph" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="Ej.: 351 555-1234" required>
@@ -1429,8 +1435,8 @@ function renderInfo(){const B=$('#if-body'),l=loc(),N=clubN();if(B.contains(docu
    <button class="ghost danger" data-del>${delAsk?'¿Seguro? Tocá de nuevo para borrar todo':'Borrar mis datos'}</button>
    <button class="lnk" data-if="priv">Privacidad y bases de la tarjeta de sellos</button>`}}
  else if(ifMode==='sug'){h=`<h2>¿Algo para mejorar?</h2>${sugForm()}${ifMsg?`<p class="rvn" style="margin:0">${ifMsg}</p>`:''}`}
- else if(ifMode==='priv'){h=privText()}
- else if(ifMode==='deleted'){h='<h2>Listo</h2><div class="ifc"><p>Borramos tu nombre, tu WhatsApp, tu cumpleaños y tus sellos. Ya no quedan guardados en el sistema.</p></div>'}
+ else if(ifMode==='priv'){h=REAL_TOK?rcPriv():privText()}
+ else if(ifMode==='deleted'){h=REAL_TOK?'<h2>Listo</h2><div class="ifc"><p>Borramos tu nombre, tu celular, tu cumpleaños y tus puntos. Ya no quedan guardados en el sistema.</p></div>':'<h2>Listo</h2><div class="ifc"><p>Borramos tu nombre, tu WhatsApp, tu cumpleaños y tus sellos. Ya no quedan guardados en el sistema.</p></div>'}
  else{h=`<h2>${BIZS} · ${SUC[where.suc]}</h2>`;if(feat('info'))h+=`<div class="ifc"><h3>Horarios</h3><p>${esc(l.hours)}</p><h3>Dirección</h3><p>${esc(l.addr)}</p><a class="big" style="text-align:center;text-decoration:none;display:block;padding:14px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.addr)}">Cómo llegar</a><div class="ilinks"><button class="ghost" data-demo="wa">WhatsApp</button><button class="ghost" data-demo="ig">Instagram</button></div>${ifMsg?`<p class="rvn" style="margin:0">${ifMsg}</p>`:''}</div>`;
   h+=`<div class="ifc"><h3>Tu opinión</h3><p><b>Reseña pública en Google Maps:</b> la ve todo el que busca el local.</p><button class="ghost" data-demo="gmaps">Dejar una reseña en Google Maps</button>${feat('sug')?`<hr class="sep">${sugForm(true)}`:''}</div>`;
   if(feat('club'))h+=`<button class="lnk" data-if="priv">Privacidad y bases de la tarjeta de sellos</button>`}
@@ -1766,7 +1772,8 @@ function realMApply(d){const suc=d.sucursal.slug;
  S.orders=d.pedidos.map(p=>{p.items.forEach(x=>{if(!P[x.c])P[x.c]={n:esc(x.n),p:x.p}});const t=Date.parse(p.t);
   return {id:p.id,suc,mesa:p.mesa,items:p.items.map(x=>{const it={id:x.c,q:x.q,p:x.p};if(x.o)it.op=x.o;return it}),note:p.nota||'',status:p.estado,paid:p.pagado||p.cancelado,pm:p.medio||undefined,t,prep:p.estado>=1?t:undefined,done:p.estado===3?t:null,conf:p.confirmado!==false,canceled:p.cancelado?{why:p.motivo||'',t}:null}});
  S.bills=d.cuentas.map(c=>({id:c.id,suc,mesa:c.mesa,method:c.medio,total:c.total,tip:c.propina,t:Date.parse(c.t),done:c.cobrada}));
- S.calls=d.llamados.map(l=>({id:l.id,suc,mesa:l.mesa,why:l.motivo||undefined,t:Date.parse(l.t),done:false}));
+ S.calls=d.llamados.map(l=>{const c={id:l.id,suc,mesa:l.mesa,why:l.motivo||undefined,t:Date.parse(l.t),done:false},g=/^🎁 (.+) · ([^·]+)$/.exec(l.motivo||'');if(g){c.prize=g[1];c.who=g[2];c.why=undefined}return c});
+ realMTarjetas(d.tarjetas||[]);
  const pt=document.querySelector('[data-mt="promo"]');if(pt)pt.style.display='none';}
 function realMLoginView(msg){panel='mostrador-'+REAL_M[2];$('#lg-t').textContent='Mostrador';$('#pin').value='';$('#lg-err').textContent=msg||'';
  const i=$('#pin');i.inputMode='numeric';i.maxLength=6;i.classList.remove('pw');$('#lg-h').textContent='Acceso solo para el personal. Ingresá la clave de la sucursal. ';{const a=document.createElement('a');a.href='legal/?n='+encodeURIComponent(REAL_M[1])+'#servicio';a.target='_blank';a.rel='noopener';a.textContent='Condiciones y privacidad';a.style.color='inherit';$('#lg-h').append(a)}view('login');$('#pin').focus()}
@@ -1795,7 +1802,7 @@ let RT={busy:false,sig:'',fail:0};
 function realMsg(t,p){$('#pt-t').textContent=t;$('#pt-p').textContent=p||'';$('#ptoast').hidden=false}
 function realFatal(t,p){document.body.innerHTML='<main style="min-height:100vh;display:grid;place-items:center;padding:24px;text-align:center;font-family:system-ui,sans-serif;background:#fbf4ea;color:#3a2414"><div><h1 style="font-size:26px;margin:0 0 8px"></h1><p style="margin:0;color:#7a5a44"></p></div></main>';document.querySelector('h1').textContent=t;document.querySelector('p').textContent=p}
 function realApply(d){
- RT.slug=d.negocio.slug;BIZ=BIZS=esc(d.negocio.nombre);$('#biz-n').textContent=$('#biz-w').textContent=d.negocio.nombre;$('#biz-s').textContent='Carta · Sucursal '+d.sucursal.nombre;document.title=d.negocio.nombre+' · Carta';
+ RT.slug=d.negocio.slug;S.cfg.feat.club=!!(((d.negocio.cfg||{}).club||{}).activo);BIZ=BIZS=esc(d.negocio.nombre);$('#biz-n').textContent=$('#biz-w').textContent=d.negocio.nombre;$('#biz-s').textContent='Carta · Sucursal '+d.sucursal.nombre;document.title=d.negocio.nombre+' · Carta';
  const suc=d.sucursal.slug;Object.keys(SUC).forEach(k=>delete SUC[k]);SUC[suc]=esc(d.sucursal.nombre);
  where={suc,mesa:d.mesa};
  realCarta(d.carta);
@@ -1818,7 +1825,7 @@ function realCarta(C){const sig=JSON.stringify([C.productos,C.promos]);
   if(cat>=MENU.length)cat=0;renderCats()}
 }
 async function realSync(){if(RT.busy||document.hidden)return;RT.busy=true;
- try{realApply(await rpc('pan_mesa',{p_token:REAL_TOK}));RT.fail=0;renderItems();render()}
+ try{realApply(await rpc('pan_mesa',{p_token:REAL_TOK}));RT.fail=0;renderItems();render();rcRefresh()}
  catch(e){if(/Mesa no encontrada/.test(e.message)){realFatal('Este QR ya no está activo','Pedile a la moza la carta o un QR nuevo.');return}RT.fail++}
  finally{RT.busy=false}}
 async function realStart(){
@@ -1834,6 +1841,7 @@ async function realStart(){
    const l=document.createElement('a');l.href=lk+'#privacidad';l.target='_blank';l.rel='noopener';l.textContent='Ver privacidad';l.style.color='#f4c24a';t.append(l);
    const ok=document.createElement('button');ok.textContent='Entendido';ok.style.cssText='min-height:44px;padding:0 16px;border:0;border-radius:12px;background:#f4c24a;color:#2a1a0e;font-weight:800;cursor:pointer';
    ok.onclick=()=>{try{localStorage.setItem('pan-aviso-v1','1')}catch(e){}b.remove()};b.append(t,ok);document.body.append(b)}}
+ rcLoad();rcRefresh(true);
  renderCats();renderItems();route();render();
  setInterval(realSync,4000);setInterval(()=>{if(cur==='cliente'&&!$('#track').hidden)renderTrack()},15000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)realSync()})}
@@ -1846,6 +1854,88 @@ async function realSend(){if(pendingBill()||RT.sending)return;const b=$('#send')
 async function realCall(why){try{await rpc('pan_llamar',{p_token:REAL_TOK,p_motivo:why||''});S.calls.push({id:Date.now(),suc:where.suc,mesa:where.mesa,why,t:Date.now(),done:false});render()}catch(e){realMsg('No se pudo avisar a la moza',e.message)}}
 async function realBill(){const O=openOrders().filter(o=>!o.canceled),tot=O.reduce((s,o)=>s+total(o),0);
  try{const r=await rpc('pan_pedir_cuenta',{p_token:REAL_TOK,p_medio:meth,p_propina:0});billId=r.id;await realSync();renderBill()}catch(e){realMsg('No se pudo pedir la cuenta',e.message)}}
+
+
+/* ===== Sistema real: tarjeta de puntos (cliente) ===== */
+const RC={sec:null,card:null,info:null,msg:'',err:'',busy:false,last:0,delAsk:false,ask:null,linkTry:0,sending:false};
+const rcKey=()=>'pan-club:'+(RT.slug||'');
+function rcLoad(){try{RC.sec=localStorage.getItem(rcKey())}catch(e){}}
+function rcSave(v){RC.sec=v;try{v?localStorage.setItem(rcKey(),v):localStorage.removeItem(rcKey())}catch(e){}}
+async function rcRefresh(force){if(RC.busy||!REAL_TOK||!RT.slug)return;if(!force&&Date.now()-RC.last<12000)return;RC.busy=true;RC.last=Date.now();
+ try{const info=await rpc('pan_club_info',{p_token:REAL_TOK});let card=null;
+  if(RC.sec){try{card=await rpc('pan_club_mia',{p_token:REAL_TOK,p_secreto:RC.sec})}catch(e){if(/Tarjeta no encontrada/.test(e.message))rcSave(null);else card=RC.card}}
+  RC.info=info;S.cfg.feat.club=!!info.activo;
+  if(card&&RC.card&&card.puntos>RC.card.puntos){const g=card.puntos-RC.card.puntos;realMsg('⭐ ¡Sumaste '+g+' puntos!','Ahora tenés '+card.puntos+' puntos en tu tarjeta.')}
+  RC.card=card;
+  // cuando la moza confirma la mesa, la tarjeta se vincula sola para sumar los puntos de esta compra
+  if(card&&info.activo&&info.mesa_abierta&&!card.vinculada&&!card.mesa_ocupada&&Date.now()-RC.linkTry>20000){RC.linkTry=Date.now();try{RC.card=await rpc('pan_club_vincular',{p_token:REAL_TOK,p_secreto:RC.sec})}catch(e){}}
+ }catch(e){}finally{RC.busy=false}
+ renderHLinks();if(!$('#infosheet').hidden&&(ifMode==='club'))renderInfo()}
+function rcLegal(){return 'legal/?n='+encodeURIComponent(RT.slug||'')+'#club'}
+function rcEsc(I){return `<div class="rc-esc">${(I.escalones||[]).map(e=>`<div><span>Compra desde <b>${money(+e.desde)}</b></span><b>+${+e.puntos} puntos</b></div>`).join('')}</div>`}
+function rcPrem(I,pts){const L=I.premios||[];if(!L.length)return '<p class="shint" style="margin:0">Todavía no hay premios cargados.</p>';
+ return `<div class="rc-pr">${L.map(p=>{const ok=pts!=null&&pts>=p.puntos,id=String(p.id).replace(/[^a-f0-9-]/g,'');
+  return `<div class="${ok?'ok':''}"><span>${esc(p.nombre)}</span><b>${+p.puntos} pts</b>${pts==null?'':ok?(I.mesa_abierta?`<button class="big" data-rc="canje" data-id="${id}">${RC.ask===id?'¿Confirmás? Tocá de nuevo':'Canjear'}</button>`:''):`<small>Te faltan ${p.puntos-pts} puntos</small>`}</div>`}).join('')}</div>`}
+function rcMsg(){return (RC.err?`<p class="err" style="margin:0">${esc(RC.err)}</p>`:'')+(RC.msg?`<p class="okmsg">${esc(RC.msg)}</p>`:'')}
+function rcHtml(){const I=RC.info,c=RC.card;
+ if(!I)return '<h2>Tu tarjeta de puntos</h2><div class="ifc"><p>Cargando…</p></div>';
+ if(!I.activo)return '<h2>Tarjeta de puntos</h2><div class="ifc"><p>Este local todavía no tiene tarjeta de puntos.</p></div>';
+ const vence=I.vence_meses?`<p class="shint" style="margin:0;font-size:13px">Los puntos vencen si pasan ${+I.vence_meses} meses sin que vengas.</p>`:'';
+ const bases=`<a class="lnk" style="display:block;text-align:center;margin-top:6px" href="${rcLegal()}" target="_blank" rel="noopener">Privacidad y bases de la tarjeta de puntos</a>`;
+ if(!c)return `<h2>Tu tarjeta de puntos</h2>
+  <div class="ifc"><p style="margin:0">Sumás puntos <b>desde tu primera compra</b>, según lo que gastás:</p>${rcEsc(I)}<h3 style="margin:6px 0 0">Premios</h3>${rcPrem(I,null)}${vence}</div>
+  <form class="ifc clf" id="clf"><label for="cl-n">Tu nombre</label><input class="in" id="cl-n" maxlength="40" autocomplete="given-name" required>
+  <label for="cl-ph">Tu celular (WhatsApp)</label><input class="in" id="cl-ph" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="Ej.: 351 555 1234" required>
+  <label>Tu cumpleaños (opcional)</label><div class="two"><select class="in" id="cl-bd" aria-label="Día"><option value="">Día</option>${Array.from({length:31},(_,i)=>`<option>${i+1}</option>`).join('')}</select><select class="in" id="cl-bm" aria-label="Mes"><option value="">Mes</option>${MESES.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('')}</select></div>
+  <label class="chk"><input type="checkbox" id="cl-ok"><span>Acepto que ${BIZS} guarde mis datos <b>solo para la tarjeta de puntos</b>, según la <a class="lnk" href="${rcLegal()}" target="_blank" rel="noopener">política de privacidad y bases</a>. (Obligatorio)</span></label>
+  <p style="margin:4px 0 0;font-weight:800">¿Querés que te escribamos por WhatsApp?</p><p class="shint" style="margin:0;font-size:13px">Opcional. Marcá solo lo que quieras; lo podés cambiar cuando quieras desde "Mi tarjeta".</p>
+  <label class="chk"><input type="checkbox" id="cl-v"><span>Avisame si hace mucho que no vengo</span></label>
+  <label class="chk"><input type="checkbox" id="cl-c"><span>Saludarme en mi cumpleaños</span></label>
+  <label class="chk"><input type="checkbox" id="cl-p"><span>Novedades y promos del local</span></label>
+  ${rcMsg()}<button class="big" type="submit"${RC.sending?' disabled':''}>Activar mi tarjeta</button>
+  <p class="shint" style="margin:0;font-size:13px">Los puntos se suman cuando la moza cobra la cuenta de tu mesa.</p></form>${bases}`;
+ const st=c.vinculada?'✓ Los puntos de esta mesa van a tu tarjeta':c.mesa_ocupada?'Esta mesa ya tiene otra tarjeta. Si no es de tu mesa, avisale a la moza.':I.mesa_abierta?`<button class="ghost" data-rc="link">Sumar los puntos de esta mesa</button>`:'Cuando la moza confirme tu mesa, los puntos de esta compra van a tu tarjeta.';
+ const av=(k,t,dis)=>`<label class="chk"><input type="checkbox" data-rcav="${k}" ${c.avisos[k]?'checked':''} ${dis?'disabled':''}><span>${t}</span></label>`;
+ const mv=(c.movs||[]).slice(0,5).map(m=>`<div><span>${m.tipo==='suma'?(m.compra?'Compra de '+money(+m.compra):'Compra'):m.tipo==='canje'?'Canje: '+esc(m.detalle||''):esc(m.detalle||'Ajuste')}</span><b class="${m.puntos<0?'neg':''}">${m.puntos>0?'+':''}${+m.puntos}</b></div>`).join('');
+ return `<h2>Hola, ${esc(c.nombre.split(' ')[0])} 👋</h2>
+  <div class="ifc rc-top"><small>Tus puntos</small><b class="rc-n num">${+c.puntos}</b><span class="rc-st">${st}</span></div>${rcMsg()}
+  <div class="ifc"><h3 style="margin:0">Premios</h3>${rcPrem(I,c.puntos)}${I.mesa_abierta?'':'<p class="shint" style="margin:0;font-size:13px">Para canjear, primero la moza tiene que confirmar tu mesa.</p>'}</div>
+  <div class="ifc"><h3 style="margin:0">Cómo sumar</h3>${rcEsc(I)}${vence}</div>
+  <div class="ifc"><h3 style="margin:0">Avisos por WhatsApp</h3><p class="shint" style="margin:0;font-size:13px">Al ${esc(c.celu)}. Marcá solo lo que quieras recibir.</p>
+   ${av('vuelta','Avisame si hace mucho que no vengo')}${av('cumple',c.cumple?'Saludarme en mi cumpleaños':'Saludarme en mi cumpleaños (no cargaste tu cumpleaños)',!c.cumple)}${av('promos','Novedades y promos del local')}</div>
+  ${mv?`<div class="ifc"><h3 style="margin:0">Últimos movimientos</h3><div class="rc-mv">${mv}</div></div>`:''}
+  <button class="ghost danger" data-rc="del">${RC.delAsk?'¿Seguro? Tocá de nuevo para borrar todo':'Borrar mis datos'}</button>${bases}`}
+function rcPriv(){return `<h2>Privacidad y bases</h2><div class="ifc"><p>Para la tarjeta de puntos guardamos tu nombre, tu celular, tu cumpleaños si lo cargás, y tus compras y puntos. Solo se usan para tu tarjeta y, si los marcaste, para los avisos por WhatsApp que elegiste.</p><p>Podés cambiar los avisos o borrar todos tus datos cuando quieras desde "Mi tarjeta".</p><a class="big" style="display:block;text-align:center;text-decoration:none;padding:14px" href="${rcLegal()}" target="_blank" rel="noopener">Leer la política y las bases completas</a></div>`}
+async function rcDo(fn,args,ok){try{RC.card=await rpc(fn,Object.assign({p_token:REAL_TOK,p_secreto:RC.sec},args));RC.msg=ok;RC.err=''}catch(x){RC.err=x.message;RC.msg='';RC.last=0;rcRefresh(true)}renderInfo();renderHLinks()}
+document.addEventListener('click',async e=>{if(!REAL_TOK)return;
+ if(e.target.closest('[data-if="club"]')){RC.msg=RC.err='';RC.delAsk=false;RC.ask=null;setTimeout(()=>rcRefresh(true),0);return}
+ const b=e.target.closest('[data-rc]');if(!b||!$('#if-body').contains(b))return;e.stopPropagation();const a=b.dataset.rc;RC.msg=RC.err='';
+ if(a==='canje'){const id=b.dataset.id;if(RC.ask!==id){RC.ask=id;renderInfo();return}RC.ask=null;await rcDo('pan_club_canjear',{p_premio:id},'¡Listo! Ya le avisamos a la moza: te lo lleva a la mesa.');return}
+ if(a==='link'){await rcDo('pan_club_vincular',{},'¡Listo! Los puntos de esta mesa van a tu tarjeta.');return}
+ if(a==='del'){if(!RC.delAsk){RC.delAsk=true;renderInfo();return}RC.delAsk=false;
+  try{await rpc('pan_club_borrar',{p_token:REAL_TOK,p_secreto:RC.sec});rcSave(null);RC.card=null;ifMode='deleted';renderInfo();renderHLinks()}
+  catch(x){RC.err=x.message;renderInfo()}return}},true);
+document.addEventListener('change',async e=>{if(!REAL_TOK)return;const o=e.target.closest('[data-rcav]');if(!o)return;e.stopPropagation();
+ const g=k=>{const i=document.querySelector('#if-body [data-rcav="'+k+'"]');return !!(i&&i.checked)};
+ RC.msg=RC.err='';await rcDo('pan_club_avisos',{p_vuelta:g('vuelta'),p_cumple:g('cumple'),p_promos:g('promos')},'Guardamos tus avisos.')},true);
+document.addEventListener('submit',async e=>{if(!REAL_TOK||e.target.id!=='clf')return;e.preventDefault();e.stopImmediatePropagation();if(RC.sending)return;RC.msg=RC.err='';
+ if(!$('#cl-ok').checked){RC.err='Para activar la tarjeta tenés que aceptar la política de privacidad.';renderInfo();return}
+ const d=$('#cl-bd').value,m=$('#cl-bm').value,bd=d&&m?String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'):null;
+ const args={p_token:REAL_TOK,p_nombre:$('#cl-n').value.trim(),p_celu:$('#cl-ph').value,p_cumple:bd,p_vuelta:$('#cl-v').checked,p_avisa_cumple:$('#cl-c').checked,p_promos:$('#cl-p').checked,p_acepta:true};
+ RC.sending=true;document.activeElement&&document.activeElement.blur&&document.activeElement.blur();
+ try{const r=await rpc('pan_club_activar',args);if(r&&r.error)RC.err=r.error;else{rcSave(r.secreto);RC.card=r.tarjeta;DRAFT={};RC.msg='¡Listo! Tu tarjeta está activa.'}}
+ catch(x){RC.err=x.message}finally{RC.sending=false}
+ renderInfo();renderHLinks()},true);
+
+/* ===== Sistema real: tarjetas en el mostrador ===== */
+let RCQ=null;
+function realMTarjetas(L){let box=$('#rc-tj');const B=$('#bills');if(!box&&B){box=document.createElement('div');box.id='rc-tj';B.parentNode.insertBefore(box,B)}if(!box)return;
+ const sig=JSON.stringify(L)+RCQ;if(box.dataset.sig===sig)return;box.dataset.sig=sig;box.textContent='';if(!L.length)return;
+ const t=document.createElement('span');t.textContent='⭐ Tarjetas de puntos:';box.append(t);
+ L.slice().sort((a,b)=>a.mesa-b.mesa).forEach(x=>{const s=document.createElement('span');s.className='tj';s.append('Mesa '+(+x.mesa)+' · '+x.nombre);
+  const q=document.createElement('button');q.dataset.rcq=+x.mesa;q.textContent=RCQ===+x.mesa?'¿Quitar? Tocá de nuevo':'Quitar';q.title='La tarjeta no es de esta mesa';s.append(q);box.append(s)})}
+document.addEventListener('click',e=>{if(!REAL_M)return;const q=e.target.closest('[data-rcq]');if(!q)return;const n=+q.dataset.rcq;
+ if(RCQ!==n){RCQ=n;q.textContent='¿Quitar? Tocá de nuevo';return}RCQ=null;realMDo('pan_club_quitar_mesa',{p_mesa:n})});
 
 }
 </script>

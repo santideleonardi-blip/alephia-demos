@@ -63,6 +63,13 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
 .code{font-family:ui-monospace,monospace;font-size:14px;word-break:break-all;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .log li{padding:8px 0;border-bottom:1px solid var(--line);list-style:none}.log ul{margin:0;padding:0}
 .bar{height:10px;border-radius:6px;background:var(--butter)}
+.cl-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.cl-row:last-child{border-bottom:0}
+.cl-row a.wa{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;background:#25a35a;color:#fff;font-weight:800;text-decoration:none}
+.esc-r,.pr-r{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px}.pr-r{grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto auto}
+.pr-r .flags{display:flex;gap:6px;align-items:center;font-weight:700;color:var(--ink);font-size:14px}.pr-r .flags input{width:20px;min-height:20px}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}.tbl th,.tbl td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}.tbl th{color:var(--soft);font-size:13px}
+.scroll{overflow-x:auto}
+@media(max-width:600px){.pr-r{grid-template-columns:1fr 1fr}}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--crust);color:#fff;padding:12px 18px;border-radius:14px;font-weight:800;z-index:9}
 </style>
 </head>
@@ -121,6 +128,7 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
     <nav class="tabs" role="tablist">
       <button role="tab" data-tab="hoy" aria-selected="true">Hoy</button>
       <button role="tab" data-tab="carta" aria-selected="false">Carta</button>
+      <button role="tab" data-tab="cli" aria-selected="false">Clientes y puntos</button>
       <button role="tab" data-tab="suc" aria-selected="false">Sucursales</button>
       <button role="tab" data-tab="reg" aria-selected="false">Registro</button>
     </nav>
@@ -161,9 +169,46 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
         </div>
         <div class="msg" id="lf-msg" hidden></div>
         <div><button class="pri">Guardar datos legales</button></div>
-        <p class="soft" style="margin:0;font-size:14px">Si usás la tarjeta de sellos (guarda nombres y teléfonos), inscribí esa base en el Registro Nacional de Bases de Datos de la AAIP: es un trámite gratis por Trámites a Distancia.</p>
+        <p class="soft" style="margin:0;font-size:14px">Si usás la tarjeta de puntos (guarda nombres y teléfonos), inscribí esa base en el Registro Nacional de Bases de Datos de la AAIP: es un trámite gratis por Trámites a Distancia.</p>
       </form>
       <h2 style="margin-bottom:14px">Sucursales</h2><div class="suc" id="s-list"></div></section>
+
+    <section id="p-cli" hidden>
+      <h2 style="margin-bottom:6px">Para mandar hoy</h2>
+      <p class="soft" style="margin:0 0 14px">Solo aparecen los clientes que <b>tildaron</b> que quieren ese aviso. El botón abre tu WhatsApp con el mensaje escrito: lo revisás y tocás enviar.</p>
+      <div class="grid">
+        <div class="card"><h3>🥐 Hace mucho que no vienen</h3><p class="soft" id="av-vh" style="margin:4px 0 8px"></p><div id="av-v"></div></div>
+        <div class="card"><h3>🎂 Cumplen años hoy</h3><p class="soft" style="margin:4px 0 8px">Los que cargaron su cumpleaños y quieren el saludo.</p><div id="av-c"></div></div>
+      </div>
+
+      <form class="card" id="cf-form" style="display:grid;gap:12px;margin-top:22px">
+        <h3 style="font-size:22px">Tarjeta de puntos</h3>
+        <label class="chk"><input type="checkbox" id="cf-on"> <span>Mostrar la tarjeta de puntos en la carta</span></label>
+        <div><b>Cuántos puntos da cada compra</b><p class="soft" style="margin:2px 0 8px;font-size:14px">Cada compra suma los puntos del escalón más alto al que llega. Ej.: con "desde $30.000 → 100", una compra de $32.000 suma 100.</p>
+          <div id="cf-esc"></div><button type="button" id="cf-add">+ Agregar escalón</button></div>
+        <div class="grid">
+          <label>¿Vencen los puntos?<select id="cf-ven"><option value="0">No, nunca vencen</option><option value="6">Sí, a los 6 meses sin venir</option><option value="12">Sí, a los 12 meses sin venir</option><option value="24">Sí, a los 24 meses sin venir</option></select></label>
+          <label>"Hace mucho que no viene" después de<input id="cf-dias" type="number" min="7" max="365" inputmode="numeric"></label>
+        </div>
+        <label>Mensaje "te extrañamos"<textarea id="cf-mv" maxlength="300" rows="2"></textarea></label>
+        <label>Mensaje de cumpleaños<textarea id="cf-mc" maxlength="300" rows="2"></textarea></label>
+        <p class="soft" style="margin:0;font-size:14px">Podés usar {nombre}, {local} y {puntos}: se reemplazan solos en cada mensaje.</p>
+        <div class="msg" id="cf-msg" hidden></div>
+        <div><button class="pri">Guardar la tarjeta de puntos</button></div>
+      </form>
+
+      <div class="card" style="margin-top:22px">
+        <h3 style="font-size:22px">Premios</h3>
+        <p class="soft" style="margin:2px 0 12px;font-size:14px">Cambialos cuando quieras. Los puntos que tus clientes ya juntaron no se tocan.</p>
+        <div id="pr-list"></div>
+        <form id="pr-new" class="pr-r" style="margin-top:14px"><label>Premio nuevo<input id="pn-n" maxlength="60" placeholder="Ej.: Torta de cumpleaños" required></label><label>Puntos<input id="pn-p" type="number" min="1" max="100000" inputmode="numeric" required></label><span></span><button class="pri">Agregar</button></form>
+      </div>
+
+      <div class="card" style="margin-top:22px">
+        <div class="row" style="justify-content:space-between"><h3 style="font-size:22px">Clientes con tarjeta (<span id="cl-n">0</span>)</h3></div>
+        <div class="scroll" style="margin-top:10px"><table class="tbl"><thead><tr><th>Nombre</th><th>Celular</th><th>Puntos</th><th>Visitas</th><th>Última visita</th><th>Avisos que aceptó</th><th></th></tr></thead><tbody id="cl-list"></tbody></table></div>
+      </div>
+    </section>
 
     <section id="p-reg" hidden><h2 style="margin-bottom:14px">Registro de cambios</h2><div class="card log"><ul id="r-list"></ul></div></section>
     <p class="foot"><a href="../legal/#servicio" target="_blank" rel="noopener">Condiciones del servicio</a> · <a href="../legal/#privacidad" target="_blank" rel="noopener">Privacidad</a></p>
@@ -232,8 +277,8 @@ async function loadNeg(){
 
 /* ---------- Pestañas ---------- */
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;
- document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));['hoy','carta','suc','reg'].forEach(k=>$('#p-'+k).hidden=k!==tab);renderTab()});
-function renderTab(){if(!D)return;if(tab==='hoy')loadHoy();if(tab==='carta')renderCarta();if(tab==='suc')renderSuc();if(tab==='reg')loadReg()}
+ document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));['hoy','carta','cli','suc','reg'].forEach(k=>$('#p-'+k).hidden=k!==tab);renderTab()});
+function renderTab(){if(!D)return;if(tab==='hoy')loadHoy();if(tab==='carta')renderCarta();if(tab==='suc')renderSuc();if(tab==='cli')loadCli();if(tab==='reg')loadReg()}
 
 /* ---------- Hoy ---------- */
 const hoyStr=()=>new Date(Date.now()-3*3600e3).toISOString().slice(0,10);
@@ -296,6 +341,39 @@ function printQR(s){const w=window.open('','_blank');if(!w){toast('Permití las 
 
 $('#lg-form').addEventListener('submit',async e=>{e.preventDefault();msg('#lf-msg','');
  try{await rpc('pan_set_legal',{p_negocio:neg.id,p_razon:$('#lf-r').value,p_cuit:$('#lf-c').value,p_domicilio:$('#lf-d').value,p_email:$('#lf-e').value});msg('#lf-msg','Datos guardados. Ya se ven en Términos y privacidad.');D=await rpc('pan_duena',{p_negocio:neg.id})}catch(er){msg('#lf-msg',er.message,1)}});
+
+/* ---------- Clientes y puntos ---------- */
+let CF=null,CL=[],AV=null,QX=null;
+const fdia=t=>new Date(t).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'2-digit'});
+async function loadCli(){try{[CF,CL,AV]=await Promise.all([rpc('pan_club_config',{p_negocio:neg.id}),rpc('pan_club_clientes',{p_negocio:neg.id}),rpc('pan_club_para_avisar',{p_negocio:neg.id})])}catch(e){toast(e.message);return}
+ renderAvisos();renderCfg();renderPremios();renderClientes()}
+function waLink(c,tpl){const t=String(tpl||'').replace(/\{nombre\}/g,String(c.nombre).split(' ')[0]).replace(/\{local\}/g,D.negocio.nombre).replace(/\{puntos\}/g,c.puntos);
+ const n=String(c.celu).replace(/\D/g,'');return /^\d{10,15}$/.test(n)?'https://wa.me/'+n+'?text='+encodeURIComponent(t):null}
+function renderAvisos(){const M=AV.mensajes||{};$('#av-vh').textContent='Clientes que no vienen hace más de '+AV.dias+' días y quieren que les avises.';
+ const row=(c,tipo,sub)=>{const l=waLink(c,M[tipo]);return `<div class="cl-row"><div><b>${esc(c.nombre)}</b><div class="soft" style="font-size:14px">${sub}</div></div>${l?`<a class="wa" href="${esc(l)}" target="_blank" rel="noopener" data-av="${esc(c.id)}" data-tipo="${tipo}">Mandar por WhatsApp</a>`:'<span class="soft">Celular inválido</span>'}</div>`};
+ $('#av-v').innerHTML=AV.vuelta.length?AV.vuelta.map(c=>row(c,'vuelta',`Hace ${+c.dias} días · ${+c.puntos} puntos`)).join(''):'<p class="soft" style="margin:0">Nadie para avisar hoy.</p>';
+ $('#av-c').innerHTML=AV.cumple.length?AV.cumple.map(c=>row(c,'cumple',`${+c.puntos} puntos`)).join(''):'<p class="soft" style="margin:0">Hoy no cumple nadie.</p>'}
+document.getElementById('p-cli').addEventListener('click',async e=>{const a=e.target.closest('[data-av]');if(!a)return;
+ // abre WhatsApp (el link sigue su curso) y marca que ya se avisó, así no aparece de nuevo
+ const id=a.dataset.av,tipo=a.dataset.tipo;setTimeout(async()=>{try{await rpc('pan_club_avisado',{p_negocio:neg.id,p_cliente:id,p_tipo:tipo});AV=await rpc('pan_club_para_avisar',{p_negocio:neg.id});renderAvisos()}catch(x){toast(x.message)}},300)});
+function escRow(e){return `<div class="esc-r"><label>Compra desde ($)<input data-e="d" type="number" min="1" max="999999999" inputmode="numeric" value="${e?+e.desde:''}"></label><label>Suma (puntos)<input data-e="p" type="number" min="1" max="100000" inputmode="numeric" value="${e?+e.puntos:''}"></label><button type="button" data-erm aria-label="Quitar escalón">Quitar</button></div>`}
+function renderCfg(){const c=CF.cfg||{},m=c.mensajes||{};$('#cf-on').checked=!!c.activo;$('#cf-esc').innerHTML=(c.escalones||[]).map(escRow).join('')||escRow(null);
+ $('#cf-ven').value=String(c.vence_meses||0);if(!$('#cf-ven').value)$('#cf-ven').value='0';$('#cf-dias').value=c.dias_ausencia||30;$('#cf-mv').value=m.vuelta||'';$('#cf-mc').value=m.cumple||'';msg('#cf-msg','')}
+$('#cf-add').onclick=()=>{if($('#cf-esc').children.length>=8){toast('Máximo 8 escalones');return}$('#cf-esc').insertAdjacentHTML('beforeend',escRow(null))};
+$('#cf-esc').addEventListener('click',e=>{const b=e.target.closest('[data-erm]');if(b&&$('#cf-esc').children.length>1)b.closest('.esc-r').remove()});
+$('#cf-form').addEventListener('submit',async e=>{e.preventDefault();msg('#cf-msg','');
+ const esc_=[...$('#cf-esc').querySelectorAll('.esc-r')].map(r=>({desde:Math.round(+r.querySelector('[data-e=d]').value),puntos:Math.round(+r.querySelector('[data-e=p]').value)})).filter(x=>x.desde||x.puntos);
+ if(!esc_.length||esc_.some(x=>!(x.desde>0&&x.puntos>0))){msg('#cf-msg','Completá el monto y los puntos de cada escalón',1);return}
+ try{await rpc('pan_club_guardar',{p_negocio:neg.id,p_activo:$('#cf-on').checked,p_escalones:esc_,p_vence_meses:+$('#cf-ven').value,p_dias_ausencia:Math.round(+$('#cf-dias').value),p_msg_vuelta:$('#cf-mv').value,p_msg_cumple:$('#cf-mc').value});
+  CF=await rpc('pan_club_config',{p_negocio:neg.id});renderCfg();msg('#cf-msg','Guardado. Ya se ve en las mesas.')}catch(er){msg('#cf-msg',er.message,1)}});
+function renderPremios(){$('#pr-list').innerHTML=CF.premios.length?CF.premios.map(p=>`<div class="pr-r" data-pr="${esc(p.id)}"><label>Premio<input data-p="n" value="${esc(p.nombre)}" maxlength="60"></label><label>Puntos<input data-p="p" type="number" min="1" max="100000" value="${+p.puntos}" inputmode="numeric"></label><label class="flags"><input type="checkbox" data-p="a" ${p.activo?'checked':''}>En la tarjeta</label><button class="pri" data-prsave>Guardar</button></div>`).join(''):'<p class="soft">Todavía no hay premios.</p>'}
+$('#pr-list').addEventListener('click',async e=>{const b=e.target.closest('[data-prsave]');if(!b)return;const r=b.closest('[data-pr]'),v=k=>r.querySelector(`[data-p="${k}"]`);
+ b.disabled=true;try{await rpc('pan_premio_guardar',{p_negocio:neg.id,p_id:r.dataset.pr,p_nombre:v('n').value,p_puntos:Math.round(+v('p').value),p_activo:v('a').checked});toast('Premio guardado');CF=await rpc('pan_club_config',{p_negocio:neg.id});renderPremios()}catch(er){toast(er.message)}finally{b.disabled=false}});
+$('#pr-new').addEventListener('submit',async e=>{e.preventDefault();try{await rpc('pan_premio_guardar',{p_negocio:neg.id,p_id:null,p_nombre:$('#pn-n').value,p_puntos:Math.round(+$('#pn-p').value),p_activo:true});$('#pr-new').reset();toast('Premio agregado');CF=await rpc('pan_club_config',{p_negocio:neg.id});renderPremios()}catch(er){toast(er.message)}});
+function renderClientes(){$('#cl-n').textContent=CL.length;
+ $('#cl-list').innerHTML=CL.length?CL.map(c=>`<tr><td>${esc(c.nombre)}</td><td class="num">${esc(c.celu)}</td><td class="num"><b>${+c.puntos}</b></td><td class="num">${+c.visitas}</td><td class="num">${esc(fdia(c.ultima))}</td><td>${[c.vuelta?'Te extrañamos':'',c.avisa_cumple?'Cumpleaños':'',c.promos?'Promos':''].filter(Boolean).join(' · ')||'<span class="soft">Ninguno</span>'}</td><td><button data-qx="${esc(c.id)}">${QX===c.id?'¿Borrar? Tocá de nuevo':'Borrar'}</button></td></tr>`).join(''):'<tr><td colspan="7" class="soft">Todavía no hay clientes con tarjeta.</td></tr>'}
+$('#cl-list').addEventListener('click',async e=>{const b=e.target.closest('[data-qx]');if(!b)return;const id=b.dataset.qx;if(QX!==id){QX=id;renderClientes();return}QX=null;
+ try{await rpc('pan_club_quitar',{p_negocio:neg.id,p_cliente:id});toast('Tarjeta borrada');CL=await rpc('pan_club_clientes',{p_negocio:neg.id});renderClientes()}catch(er){toast(er.message)}});
 
 /* ---------- Registro ---------- */
 async function loadReg(){let r;try{r=await rpc('pan_registro_ver',{p_negocio:neg.id})}catch(e){toast(e.message);return}
