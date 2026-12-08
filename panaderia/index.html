@@ -1000,7 +1000,7 @@ function renderItems(){const pb=pendingBill();
  const n=Object.values(cart).reduce((a,b)=>a+b,0),t=Object.entries(cart).reduce((s,[k,q])=>s+unitP(k)*q,0);
  $('#bar').hidden=!n;const op=openOrders();$('#mybar').hidden=!!n||!op.length;$('#my-t').textContent=money(op.reduce((s,o)=>s+total(o),0));$('#bar-n').textContent=`Ver mi pedido (${n})`;{const c=$('.bcup');c.style.setProperty('--lv',Math.min(1,.15+.15*n));c.classList.toggle('full',n>=6);if(n>lastN){c.classList.remove('pop');void c.getBBox();c.classList.add('pop')}lastN=n}$('#bar-t').textContent=money(t)}
 function renderReview(){const e=Object.entries(cart);$('#rv-list').innerHTML=e.map(([k,q])=>{const n=P[baseId(k)].n,ol=opLabel(k);return `<div class="rvi">${picH(baseId(k))}<div class="tx"><b>${n}</b>${ol?`<small class="op">${ol}</small>`:''}<span class="price">${money(unitP(k)*q)}</span></div><div class="qty"><button class="m" data-m="${k}" aria-label="Quitar ${n}">−</button><span>${q}</span><button data-p="${k}" aria-label="Agregar ${n}">+</button></div></div>`}).join('');
- $('#rv-tot').textContent=money(e.reduce((s,[k,q])=>s+unitP(k)*q,0));$('#send').textContent=`Enviar pedido a la mesa ${where.mesa}`;$('#rv-mesa').textContent='Mesa '+where.mesa+' · '+SUC[where.suc]}
+ $('#rv-tot').textContent=money(e.reduce((s,[k,q])=>s+unitP(k)*q,0));$('#send').textContent=`Enviar pedido a la mesa ${where.mesa}`;$('#rv-mesa').textContent='Mesa '+where.mesa+' · '+unesc(unesc(SUC[where.suc]))}
 /* Tiempo estimado: unos 7 minutos de preparación, más 2 por cada pedido que está antes en esa sucursal */
 function etaOf(o){if(o.status>=2)return 0;const ahead=S.orders.filter(x=>x.suc===o.suc&&!x.canceled&&x.status<2&&x.t<o.t).length;
  const base=o.status===1?7-mins(o.prep||o.t):7+Math.min(ahead,6)*2;return Math.max(2,Math.round(base))}
@@ -1012,7 +1012,7 @@ function renderTrack(){const O=openOrders(),L=['Recibido','Preparando tu pedido'
  const t3=cfgv('steps')===3,LL=t3?['Recibido','Preparando tu pedido','Entregado']:L,ix=st=>t3?[0,1,1,2][st]:st,oi=ix(o.status),last=LL.length-1;
  $('#tr-steps').innerHTML=(eta?`<div class="eta"><small>Tu pedido sale en</small><b>unos ${eta} min</b></div>`:'')+`<p class="lbl">Último pedido · #${o.id}</p>`+LL.map((l,i)=>`<div class="st ${i<oi||oi===last?'done':i===oi?'now':''}"><i>${i===oi&&oi!==last?MCUP:''}</i>${l}</div>`).join('');
  $('#tr-list').innerHTML=O.slice().reverse().map(x=>`<div class="ord"><div class="row"><b>Pedido #${x.id} · ${hhmm(x.t)}</b><span class="chip c${x.status}">${cfgv('steps')===3&&x.status===2?'Preparando':C[x.status]}</span></div>${x.items.map(i=>`<div class="row"><span>${itemTxt(i)}</span><span class="price">${money(line(i))}</span></div>`).join('')}${x.note?`<div class="nt2">${esc(x.note)}</div>`:''}</div>`).join('')+`<div class="row tot"><span>Total de la mesa</span><span class="price">${money(O.reduce((s,x)=>s+total(x),0))}</span></div>`}
-function renderWhere(){{const h=new Date().getHours();$('#c-hi').textContent=$('#w-hi').textContent=h>=5&&h<13?'¡Buen día!':h>=13&&h<20?'¡Buenas tardes!':'¡Buenas noches!'}$('#c-mesa').textContent=$('#w-mesa').textContent='Mesa '+where.mesa;$('#w-suc').textContent='Sucursal '+SUC[where.suc];$('#c-suc').textContent='Sucursal '+SUC[where.suc]}
+function renderWhere(){{const h=new Date().getHours();$('#c-hi').textContent=$('#w-hi').textContent=h>=5&&h<13?'¡Buen día!':h>=13&&h<20?'¡Buenas tardes!':'¡Buenas noches!'}$('#c-mesa').textContent=$('#w-mesa').textContent='Mesa '+where.mesa;$('#w-suc').textContent='Sucursal '+unesc(unesc(SUC[where.suc]));$('#c-suc').textContent='Sucursal '+unesc(unesc(SUC[where.suc]))}
 
 /* La cuenta */
 /* Registro de cambios: quién hizo qué y cuándo */
@@ -1181,7 +1181,7 @@ function renderOwner(){salTick();renderClub();renderClubCfg();renderPerms();rend
  $('#d-suc').innerHTML=[['todas','Todas']].concat(Object.entries(SUC)).map(([k,n])=>`<button data-fs="${k}" aria-pressed="${dSuc===k}">${n}</button>`).join('');
  $('#d-per').innerHTML=Object.entries(PER).map(([k,[n]])=>`<button data-fp="${k}" aria-pressed="${dPer===k}">${n}</button>`).join('');
  const [from,to]=perRange(),len=from-to+1,O=rangeOrders(from,to),A=stats(O),B=stats(rangeOrders(from+len,to+len,to===0));
- $('#d-title').textContent=PER[dPer][0]+(dSuc==='todas'?' en las 3 sucursales':' en '+SUC[dSuc]);
+ $('#d-title').textContent=PER[dPer][0]+(dSuc==='todas'?' en las 3 sucursales':' en '+unesc(unesc(SUC[dSuc])));
  $('#kpis').innerHTML=[['Pedidos desde las mesas',A.n,delta(A.n,B.n)],['Ventas',money(A.rev),delta(A.rev,B.rev)],['Ticket promedio',money(A.tk),delta(A.tk,B.tk)],['Tiempo hasta la mesa',Math.round(A.avg)+' min',delta(A.avg,B.avg,true)]].map(([l,v,dl],i)=>`<div class="kpi k${i}"><i></i><small>${l}</small><b class="num">${v}</b>${dl}</div>`).join('');
  const bs=Object.keys(SUC).map(k=>[k,SUC[k],O.filter(o=>o.suc===k).reduce((s,o)=>s+total(o),0)]),mx=Math.max(...bs.map(b=>b[2]),1);
  $('#by-suc').innerHTML=dSuc==='todas'?bs.map(([k,n,v])=>`<div class="hb"><span>${n}</span><div class="tr"><i style="width:${v/mx*100}%"></i></div><span class="price">${money(v)}</span></div>`).join(''):
@@ -1219,22 +1219,23 @@ function render(){checkNew();renderHLinks();if(!$('#infosheet').hidden)renderInf
 /* Accesos separados: el QR abre solo la carta; cada panel tiene su link y su clave */
 /* Cada sucursal tiene su mostrador, con su link y su clave; solo la dueña ve todas */
 const PINS={},auth={};
-const panelName=p=>p==='duena'?'Dueña':'Mostrador · '+SUC[p.split('-')[1]];
+const unesc=s=>{const t=document.createElement('textarea');t.innerHTML=String(s??'');return t.value};
+const panelName=p=>p==='duena'?'Dueña':'Mostrador · '+unesc(SUC[p.split('-')[1]]);
 let cur='cliente',panel=null;
 const isIn=p=>{try{return auth[p]||sessionStorage.getItem('ok-'+p)==='1'}catch(e){return auth[p]}};
 function view(v){cur=v;if(v==='mostrador')sndLabel();document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
  const inPanel=v==='mostrador'||v==='duena';$('#who').hidden=!inPanel;$('#sample').hidden=!inPanel;if(inPanel)$('#who-t').textContent=panelName(panel);render()}
 let splashed=false;
 function splash(){if(splashed)return;splashed=true;if(!$('#welcome').hidden)return;const sp=$('#splash'),ph=$('.phone'),rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
- $('#sp-where').textContent='Mesa '+where.mesa+' · Sucursal '+SUC[where.suc];sp.hidden=false;ph.classList.add('w');$('#welcome').classList.add('hold');let done=false;
+ $('#sp-where').textContent='Mesa '+where.mesa+' · Sucursal '+unesc(unesc(SUC[where.suc]));sp.hidden=false;ph.classList.add('w');$('#welcome').classList.add('hold');let done=false;
  const end=()=>{if(done)return;done=true;sp.classList.add('out');$('#welcome').classList.remove('hold');setTimeout(()=>{sp.hidden=true;sp.classList.remove('out');if($('#welcome').hidden)ph.classList.remove('w')},rm?0:350)};
  setTimeout(end,rm?500:1600);sp.onclick=end}
 function route(){if(REAL_M){realMRoute();return}if(REAL_TOK){panel=null;renderWhere();if(!mine){const a=openOrders().filter(o=>!o.canceled).pop();if(a){mine=a.id;$('#track').hidden=false}}view('cliente');splash();return}const h=location.hash.slice(1),m=/^mesa-(centro|norte|cerro)-(\d{1,2})$/.exec(h);
  const ms=/^mostrador(?:-(centro|norte|cerro))?$/.exec(h);
  seen=null;cseen=null;
  if(ms||h==='duena'){panel=ms?'mostrador-'+(ms[1]||'centro'):'duena';filter=ms?(ms[1]||'centro'):'todas';
-  if(ms)$('#m-title').textContent='Pedidos de las mesas · '+SUC[filter];
-  if(isIn(panel))view(ms?'mostrador':'duena');else{$('#lg-t').textContent=ms?'Mostrador · '+SUC[filter]:'Panel de la dueña';$('#pin').value='';$('#lg-err').textContent='';{const d=!ms,i=$('#pin');i.inputMode=d?'text':'numeric';i.maxLength=d?32:6;i.classList.toggle('pw',d);$('#lg-h').textContent=d?'Solo para la dueña. Ingresá tu contraseña.':'Acceso solo para el personal. Ingresá la clave.'}view('login');$('#pin').focus()}return}
+  if(ms)$('#m-title').textContent='Pedidos de las mesas · '+unesc(unesc(SUC[filter]));
+  if(isIn(panel))view(ms?'mostrador':'duena');else{$('#lg-t').textContent=ms?'Mostrador · '+unesc(unesc(SUC[filter])):'Panel de la dueña';$('#pin').value='';$('#lg-err').textContent='';{const d=!ms,i=$('#pin');i.inputMode=d?'text':'numeric';i.maxLength=d?32:6;i.classList.toggle('pw',d);$('#lg-h').textContent=d?'Solo para la dueña. Ingresá tu contraseña.':'Acceso solo para el personal. Ingresá la clave.'}view('login');$('#pin').focus()}return}
  panel=null;if(m)where={suc:m[1],mesa:Math.max(1,+m[2])};renderWhere();
  if(!mine&&!pendingBill()){const a=S.orders.filter(o=>o.suc===where.suc&&o.mesa===where.mesa&&!o.paid&&o.status<3&&o.mine).pop();if(a){mine=a.id;$('#track').hidden=false}}
 
@@ -1695,7 +1696,7 @@ function salSide(){const el=$('#sl-sel');
  if(slSel[0]==='i'){el.innerHTML=`<h3>${SAL_ITEM[o.t]}</h3>${o.t==='wall'?`<label class="fl" for="sl-il">Largo</label><input type="range" id="sl-il" min="1" max="24" step="1" value="${o.L}">`:''}${o.t==='stairs'?'<p class="shint" style="margin:0">Poné la escalera en el mismo lugar en los dos pisos que conecta.</p>':''}<div class="sbt">${o.t==='wall'||o.t==='stairs'?`<button data-sact="rot">Girar ${o.t==='wall'?'45°':'90°'}</button>`:''}<button data-sact="del" class="sdel">Quitar</button></div>`;return}
  el.innerHTML=`<h3>Mesa ${o.n}</h3><label class="fl" for="sl-n">Número de mesa</label><input class="in" id="sl-n" type="number" inputmode="numeric" min="1" max="99" value="${o.n}"><p class="err" id="sl-err"></p><p class="fl">Forma</p><div class="seg">${Object.entries(SAL_KIND).map(([k,v])=>`<button data-sk="${k}" aria-pressed="${o.k===k}">${v.n} · ${v.seats}</button>`).join('')}</div><div class="sbt"><button data-sact="rot">Girar 90°</button><button data-sact="del" class="sdel">Quitar mesa</button></div>`}
 function salLive(){const el=$('#sl-live');if(!el||!slL)return;const A=salAll(slL),N=A.map(t=>stOf(slSuc,t.n)),oc=N.filter(x=>x>0).length,al=N.filter(x=>x>=3).length;
- el.textContent=`En vivo en ${SUC[slSuc]}: ${oc} de ${A.length} mesas ocupadas${al?` · ${al} ${al===1?'aviso':'avisos'} sin atender`:''}.`}
+ el.textContent=`En vivo en ${unesc(unesc(SUC[slSuc]))}: ${oc} de ${A.length} mesas ocupadas${al?` · ${al} ${al===1?'aviso':'avisos'} sin atender`:''}.`}
 function salForm(){const L=slL,seg=(arr,on,attr)=>arr.map(([v,t])=>`<button data-${attr}="${v}" aria-pressed="${on(v)}">${t}</button>`).join('');
  $('#sl-w').value=L.w;$('#sl-d').value=L.d;$('#sl-wv').textContent=L.w;$('#sl-dv').textContent=L.d;
  $('#sl-cut').innerHTML=seg([['','Sin recorte'],['nw','Fondo izq.'],['ne','Fondo der.'],['sw','Frente izq.'],['se','Frente der.']],v=>(L.cut.c||'')===v,'scut');
@@ -1765,7 +1766,7 @@ function realMApply(d){const suc=d.sucursal.slug;
  const pt=document.querySelector('[data-mt="promo"]');if(pt)pt.style.display='none';}
 function realMLoginView(msg){panel='mostrador-'+REAL_M[2];$('#lg-t').textContent='Mostrador';$('#pin').value='';$('#lg-err').textContent=msg||'';
  const i=$('#pin');i.inputMode='numeric';i.maxLength=6;i.classList.remove('pw');$('#lg-h').textContent='Acceso solo para el personal. Ingresá la clave de la sucursal. ';{const a=document.createElement('a');a.href='legal/?n='+encodeURIComponent(REAL_M[1])+'#servicio';a.target='_blank';a.rel='noopener';a.textContent='Condiciones y privacidad';a.style.color='inherit';$('#lg-h').append(a)}view('login');$('#pin').focus()}
-function realMRoute(){if(RTM.tok){$('#m-title').textContent='Pedidos de las mesas · '+SUC[filter];view('mostrador')}else realMLoginView()}
+function realMRoute(){if(RTM.tok){$('#m-title').textContent='Pedidos de las mesas · '+unesc(unesc(SUC[filter]));view('mostrador')}else realMLoginView()}
 async function realMSync(force){if((RTM.busy&&!force)||!RTM.tok)return;RTM.busy=true;
  try{realMApply(await rpc('pan_mostrador',{p_token:RTM.tok}));if(cur!=='mostrador')realMRoute();render()}
  catch(e){if(/sesión venció/.test(e.message)){RTM.tok=null;try{localStorage.removeItem(RTM.key)}catch(x){}realMLoginView('La sesión venció. Volvé a poner la clave.')}}
