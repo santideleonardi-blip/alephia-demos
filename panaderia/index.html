@@ -735,6 +735,7 @@ img.mini.ph{width:30px;height:30px;flex:none;border-radius:8px;object-fit:cover}
 .rc-top{text-align:center;display:grid;gap:6px}.rc-top small{font-weight:800;color:var(--soft)}.rc-n{font-size:46px;line-height:1}.rc-st{font-size:14px;font-weight:700}
 .rc-cam{background:#fff3d6!important;box-shadow:inset 0 0 0 2px #f4c24a}.rc-cam ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}
 .rc-mv{display:grid;gap:6px;font-size:14px}.rc-mv div{display:flex;justify-content:space-between;gap:10px}.rc-mv .neg{color:#b5482c}
+#rc-rec{display:grid;gap:8px;margin:0 0 10px}#rc-rec:empty{display:none}.rc-recb{background:#e8f1ff;border:2px solid #7aa7e8;border-radius:16px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.rc-recb b{flex:1 1 100%}.rc-recb p{flex:1 1 100%;margin:0;font-size:14px}.rc-recb button{min-height:44px;border:0;border-radius:12px;padding:0 16px;font-weight:800;cursor:pointer;background:#2f6fca;color:#fff}.rc-recb button.no{background:#fff;color:#2a1a0e}
 #rc-tj{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;font-weight:700}#rc-tj:empty{display:none}#rc-tj span.tj{background:#fff3d6;border-radius:999px;padding:6px 6px 6px 12px;display:inline-flex;gap:8px;align-items:center}#rc-tj button{min-height:32px;border:0;border-radius:999px;padding:0 10px;background:#fff;font-weight:800;cursor:pointer}
 .ilinks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ftg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
@@ -1773,7 +1774,7 @@ function realMApply(d){const suc=d.sucursal.slug;
   return {id:p.id,suc,mesa:p.mesa,items:p.items.map(x=>{const it={id:x.c,q:x.q,p:x.p};if(x.o)it.op=x.o;return it}),note:p.nota||'',status:p.estado,paid:p.pagado||p.cancelado,pm:p.medio||undefined,t,prep:p.estado>=1?t:undefined,done:p.estado===3?t:null,conf:p.confirmado!==false,canceled:p.cancelado?{why:p.motivo||'',t}:null}});
  S.bills=d.cuentas.map(c=>({id:c.id,suc,mesa:c.mesa,method:c.medio,total:c.total,tip:c.propina,t:Date.parse(c.t),done:c.cobrada}));
  S.calls=d.llamados.map(l=>{const c={id:l.id,suc,mesa:l.mesa,why:l.motivo||undefined,t:Date.parse(l.t),done:false},g=/^🎁 (.+) · ([^·]+)$/.exec(l.motivo||'');if(g){c.prize=g[1];c.who=g[2];c.why=undefined}return c});
- realMTarjetas(d.tarjetas||[]);
+ realMTarjetas(d.tarjetas||[]);realMRecuperos(d.recuperos||[]);
  const pt=document.querySelector('[data-mt="promo"]');if(pt)pt.style.display='none';}
 function realMLoginView(msg){panel='mostrador-'+REAL_M[2];$('#lg-t').textContent='Mostrador';$('#pin').value='';$('#lg-err').textContent=msg||'';
  const i=$('#pin');i.inputMode='numeric';i.maxLength=6;i.classList.remove('pw');$('#lg-h').textContent='Acceso solo para el personal. Ingresá la clave de la sucursal. ';{const a=document.createElement('a');a.href='legal/?n='+encodeURIComponent(REAL_M[1])+'#servicio';a.target='_blank';a.rel='noopener';a.textContent='Condiciones y privacidad';a.style.color='inherit';$('#lg-h').append(a)}view('login');$('#pin').focus()}
@@ -1814,6 +1815,7 @@ function realApply(d){
  S.calls=(S.calls||[]).filter(c=>Date.now()-c.t<120000);
 }
 function realCarta(C){const sig=JSON.stringify([C.productos,C.promos]);
+
  if(sig!==RT.sig){RT.sig=sig;
   MENU0.length=0;Object.keys(OPTS).forEach(k=>delete OPTS[k]);Object.keys(PCOMP).forEach(k=>delete PCOMP[k]);PROMOS.length=0;
   const cats=new Map();
@@ -1821,7 +1823,7 @@ function realCarta(C){const sig=JSON.stringify([C.productos,C.promos]);
    if(x.op&&x.op.length)OPTS[x.c]=x.op.map(g=>[esc(g.t),g.o.map(([l,v])=>[esc(l),v])])});
   cats.forEach((i,c)=>MENU0.push({c,i}));
   C.promos.forEach(x=>{PROMOS.push([x.c,esc(x.n),esc(x.d||''),x.p,x.o||x.p,x.img]);P[x.c]={n:esc(x.n),p:x.p};IMG[x.c]=x.img;PCOMP[x.c]=x.comp||{}});
-  S.menu={edits:{},hidden:[],added:[],gf:C.productos.filter(x=>x.gf).map(x=>x.c)};applyMenu();
+  S.menu={edits:{},hidden:[],added:[],gf:C.productos.filter(x=>x.gf).map(x=>x.c),photos:Object.fromEntries(C.productos.filter(x=>typeof x.foto==='string'&&x.foto.startsWith(FOTO_OK)&&/^[\w\/.:-]+$/.test(x.foto)).map(x=>[x.c,x.foto]))};applyMenu();
   if(cat>=MENU.length)cat=0;renderCats()}
 }
 async function realSync(){if(RT.busy||document.hidden)return;RT.busy=true;
@@ -1856,15 +1858,23 @@ async function realBill(){const O=openOrders().filter(o=>!o.canceled),tot=O.redu
  try{const r=await rpc('pan_pedir_cuenta',{p_token:REAL_TOK,p_medio:meth,p_propina:0});billId=r.id;await realSync();renderBill()}catch(e){realMsg('No se pudo pedir la cuenta',e.message)}}
 
 
+const FOTO_OK='https://xgawrnhjuuzzaqsiujdb.supabase.co/storage/v1/object/public/pan-fotos/';
 /* ===== Sistema real: tarjeta de puntos (cliente) ===== */
-const RC={sec:null,card:null,info:null,msg:'',err:'',busy:false,last:0,delAsk:false,ask:null,linkTry:0,sending:false};
+const RC={sec:null,card:null,info:null,msg:'',err:'',busy:false,last:0,delAsk:false,ask:null,linkTry:0,sending:false,rec:null,recOpen:false};
+const rcRecKey=()=>'pan-club-rec:'+(RT.slug||'');
 const rcKey=()=>'pan-club:'+(RT.slug||'');
-function rcLoad(){try{RC.sec=localStorage.getItem(rcKey())}catch(e){}}
+function rcLoad(){try{RC.sec=localStorage.getItem(rcKey());RC.rec=localStorage.getItem(rcRecKey())}catch(e){}}
+function rcRecSave(v){RC.rec=v;try{v?localStorage.setItem(rcRecKey(),v):localStorage.removeItem(rcRecKey())}catch(e){}}
+async function rcSha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function rcNuevaClave(){const a=new Uint8Array(16);crypto.getRandomValues(a);return [...a].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function rcSave(v){RC.sec=v;try{v?localStorage.setItem(rcKey(),v):localStorage.removeItem(rcKey())}catch(e){}}
-async function rcRefresh(force){if(RC.busy||!REAL_TOK||!RT.slug)return;if(!force&&Date.now()-RC.last<12000)return;RC.busy=true;RC.last=Date.now();
+async function rcRefresh(force){if(RC.busy||!REAL_TOK||!RT.slug)return;if(!force&&Date.now()-RC.last<(RC.rec?4000:12000))return;RC.busy=true;RC.last=Date.now();
  try{const info=await rpc('pan_club_info',{p_token:REAL_TOK});let card=null;
   if(RC.sec){try{card=await rpc('pan_club_mia',{p_token:REAL_TOK,p_secreto:RC.sec})}catch(e){if(/Tarjeta no encontrada/.test(e.message))rcSave(null);else card=RC.card}}
   RC.info=info;S.cfg.feat.club=!!info.activo;
+  if(RC.rec&&!RC.sec){try{const e=await rpc('pan_club_recuperar_estado',{p_token:REAL_TOK,p_hash:await rcSha(RC.rec)});
+   if(e==='ok'){rcSave(RC.rec);rcRecSave(null);RC.msg='¡Listo! Tu tarjeta ya está en este celular.';try{card=await rpc('pan_club_mia',{p_token:REAL_TOK,p_secreto:RC.sec})}catch(x){}}
+   else if(e==='rechazado'||e==='vencido'||e==='nada'){rcRecSave(null);RC.err=e==='rechazado'?'La moza no confirmó el pase de la tarjeta. Si es tuya, hablá con ella.':'El pedido para pasar la tarjeta venció. Probá de nuevo.'}}catch(x){}}
   if(card&&RC.card&&card.puntos>RC.card.puntos){const g=card.puntos-RC.card.puntos;realMsg('⭐ ¡Sumaste '+g+' puntos!','Ahora tenés '+card.puntos+' puntos en tu tarjeta.')}
   RC.card=card;
   // cuando la moza confirma la mesa, la tarjeta se vincula sola para sumar los puntos de esta compra
@@ -1889,7 +1899,9 @@ function rcHtml(){const I=RC.info,c=RC.card;
  if(!I.activo)return '<h2>Tarjeta de puntos</h2><div class="ifc"><p>Este local todavía no tiene tarjeta de puntos.</p></div>';
  const vence=I.vence_meses?`<p class="shint" style="margin:0;font-size:13px">Los puntos vencen si pasan ${+I.vence_meses} ${+I.vence_meses===1?'mes':'meses'} sin que vengas.</p>`:'';
  const bases=`<a class="lnk" style="display:block;text-align:center;margin-top:6px" href="${rcLegal()}" target="_blank" rel="noopener">Privacidad y bases de la tarjeta de puntos</a>`;
- if(!c)return `<h2>Tu tarjeta de puntos</h2>
+ if(!c&&RC.rec)return `<h2>Pasar tu tarjeta a este celular</h2><div class="ifc"><p style="margin:0"><b>Listo, ya le avisamos a la moza.</b> Va a confirmar que sos vos (por ejemplo, preguntándote tu nombre). Cuando confirme, tu tarjeta y tus puntos aparecen acá solos.</p><p class="shint" style="margin:0;font-size:13px">Tu celular anterior deja de tener la tarjeta.</p></div>${rcMsg()}<button class="ghost" data-rc="reccancel">Cancelar</button>`;
+ if(!c&&RC.recOpen)return `<h2>Pasar tu tarjeta a este celular</h2><form class="ifc clf" id="rcf"><p style="margin:0">Poné el celular con el que te anotaste. La moza confirma que sos vos y tu tarjeta pasa a este celular, con todos tus puntos.</p><label for="rc-ph">Tu celular</label><input class="in" id="rc-ph" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="Ej.: 351 555 1234" required>${I.mesa_abierta?'':'<p class="shint" style="margin:0;font-size:13px">Primero la moza tiene que confirmar tu mesa.</p>'}${rcMsg()}<button class="big" type="submit"${I.mesa_abierta&&!RC.sending?'':' disabled'}>Avisarle a la moza</button></form><button class="ghost" data-rc="recback">Volver</button>`;
+ if(!c)return `<h2>Tu tarjeta de puntos</h2><button class="ghost" data-rc="recopen" style="width:100%">¿Ya tenías tarjeta en otro celular? Pasala acá</button>
   ${rcCambios(I)}<div class="ifc"><p style="margin:0">Sumás puntos <b>desde tu primera compra</b>, según lo que gastás:</p>${rcEsc(I)}<h3 style="margin:6px 0 0">Premios</h3>${rcPrem(I,null)}${vence}</div>
   <form class="ifc clf" id="clf"><label for="cl-n">Tu nombre</label><input class="in" id="cl-n" maxlength="40" autocomplete="given-name" required>
   <label for="cl-ph">Tu celular (WhatsApp)</label><input class="in" id="cl-ph" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="Ej.: 351 555 1234" required>
@@ -1919,12 +1931,20 @@ document.addEventListener('click',async e=>{if(!REAL_TOK)return;
  const b=e.target.closest('[data-rc]');if(!b||!$('#if-body').contains(b))return;e.stopPropagation();const a=b.dataset.rc;RC.msg=RC.err='';
  if(a==='canje'){const id=b.dataset.id;if(RC.ask!==id){RC.ask=id;renderInfo();return}RC.ask=null;await rcDo('pan_club_canjear',{p_premio:id},'¡Listo! Ya le avisamos a la moza: te lo lleva a la mesa.');return}
  if(a==='link'){await rcDo('pan_club_vincular',{},'¡Listo! Los puntos de esta mesa van a tu tarjeta.');return}
+ if(a==='recopen'){RC.recOpen=true;renderInfo();return}
+ if(a==='recback'){RC.recOpen=false;renderInfo();return}
+ if(a==='reccancel'){rcRecSave(null);RC.recOpen=false;renderInfo();return}
  if(a==='del'){if(!RC.delAsk){RC.delAsk=true;renderInfo();return}RC.delAsk=false;
   try{await rpc('pan_club_borrar',{p_token:REAL_TOK,p_secreto:RC.sec});rcSave(null);RC.card=null;ifMode='deleted';renderInfo();renderHLinks()}
   catch(x){RC.err=x.message;renderInfo()}return}},true);
 document.addEventListener('change',async e=>{if(!REAL_TOK)return;const o=e.target.closest('[data-rcav]');if(!o)return;e.stopPropagation();
  const g=k=>{const i=document.querySelector('#if-body [data-rcav="'+k+'"]');return !!(i&&i.checked)};
  RC.msg=RC.err='';await rcDo('pan_club_avisos',{p_vuelta:g('vuelta'),p_cumple:g('cumple'),p_promos:g('promos')},'Guardamos tus avisos.')},true);
+document.addEventListener('submit',async e=>{if(!REAL_TOK||e.target.id!=='rcf')return;e.preventDefault();e.stopImmediatePropagation();if(RC.sending)return;RC.msg=RC.err='';
+ const cel=$('#rc-ph').value,k=rcNuevaClave();RC.sending=true;
+ try{const r=await rpc('pan_club_recuperar_pedir',{p_token:REAL_TOK,p_celu:cel,p_hash:await rcSha(k)});if(r&&r.error)RC.err=r.error;else{rcRecSave(k);RC.recOpen=false}}
+ catch(x){RC.err=x.message}finally{RC.sending=false}
+ renderInfo()},true);
 document.addEventListener('submit',async e=>{if(!REAL_TOK||e.target.id!=='clf')return;e.preventDefault();e.stopImmediatePropagation();if(RC.sending)return;RC.msg=RC.err='';
  if(!$('#cl-ok').checked){RC.err='Para activar la tarjeta tenés que aceptar la política de privacidad.';renderInfo();return}
  const d=$('#cl-bd').value,m=$('#cl-bm').value,bd=d&&m?String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'):null;
@@ -1936,6 +1956,13 @@ document.addEventListener('submit',async e=>{if(!REAL_TOK||e.target.id!=='clf')r
 
 /* ===== Sistema real: tarjetas en el mostrador ===== */
 let RCQ=null;
+function realMRecuperos(L){let box=$('#rc-rec');const B=$('#bills');if(!box&&B){box=document.createElement('div');box.id='rc-rec';B.parentNode.insertBefore(box,B)}if(!box)return;
+ const sig=JSON.stringify(L);if(box.dataset.sig===sig)return;box.dataset.sig=sig;box.textContent='';
+ L.forEach(x=>{const d=document.createElement('div');d.className='rc-recb';const t=document.createElement('b');t.textContent='🔄 Mesa '+(+x.mesa)+' quiere pasar su tarjeta de puntos a otro celular';
+  const p=document.createElement('p');p.textContent='Tarjeta de '+x.nombre+' · celular terminado en '+x.celu+(x.cumple?' · cumple '+x.cumple.split('-').reverse().join('/'):'')+'. Preguntale el nombre antes de confirmar.';
+  const y=document.createElement('button');y.dataset.rcrec=x.id;y.dataset.ok='1';y.textContent='Sí, es esa persona';const n=document.createElement('button');n.dataset.rcrec=x.id;n.dataset.ok='0';n.textContent='No';n.className='no';
+  d.append(t,p,y,n);box.append(d)});if(L.length&&typeof beep==='function'){try{beep()}catch(e){}}}
+document.addEventListener('click',e=>{if(!REAL_M)return;const b=e.target.closest('[data-rcrec]');if(!b)return;realMDo('pan_club_recuperar_resolver',{p_id:+b.dataset.rcrec,p_ok:b.dataset.ok==='1'})});
 function realMTarjetas(L){let box=$('#rc-tj');const B=$('#bills');if(!box&&B){box=document.createElement('div');box.id='rc-tj';B.parentNode.insertBefore(box,B)}if(!box)return;
  const sig=JSON.stringify(L)+RCQ;if(box.dataset.sig===sig)return;box.dataset.sig=sig;box.textContent='';if(!L.length)return;
  const t=document.createElement('span');t.textContent='⭐ Tarjetas de puntos:';box.append(t);

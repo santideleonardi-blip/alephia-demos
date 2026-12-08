@@ -70,6 +70,15 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
 .scroll{overflow-x:auto}
 .prox{background:#fff3d6;border:1px solid var(--butter);border-radius:12px;padding:10px 14px;font-size:14px;font-weight:700}
 @media(max-width:600px){.pr-r{grid-template-columns:1fr 1fr}}
+.opx{grid-column:1/-1;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:10px}
+.opg{border:1px dashed var(--line);border-radius:12px;padding:10px;display:grid;gap:8px}.opg .hd{display:flex;gap:8px;align-items:end}.opg .hd label{flex:1}
+.opo{display:grid;grid-template-columns:1fr 120px auto;gap:8px;align-items:end}
+.mini{min-height:36px;padding:0 12px;font-size:14px}
+.pfoto{width:56px;height:56px;border-radius:12px;object-fit:cover;border:1px solid var(--line);background:#fff}
+.prow2{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pm{display:grid;gap:10px}.pm .comp{display:grid;grid-template-columns:1fr 90px auto;gap:8px;align-items:end}
+.sucs{display:flex;gap:14px;flex-wrap:wrap}.sucs label{display:flex;gap:6px;align-items:center;color:var(--ink)}.sucs input{width:20px;min-height:20px}
+.danger{color:var(--red)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--crust);color:#fff;padding:12px 18px;border-radius:14px;font-weight:800;z-index:9}
 </style>
 </head>
@@ -128,6 +137,7 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
     <nav class="tabs" role="tablist">
       <button role="tab" data-tab="hoy" aria-selected="true">Hoy</button>
       <button role="tab" data-tab="carta" aria-selected="false">Carta</button>
+      <button role="tab" data-tab="promo" aria-selected="false">Promos</button>
       <button role="tab" data-tab="cli" aria-selected="false">Clientes y puntos</button>
       <button role="tab" data-tab="suc" aria-selected="false">Sucursales</button>
       <button role="tab" data-tab="reg" aria-selected="false">Registro</button>
@@ -172,6 +182,12 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
         <p class="soft" style="margin:0;font-size:14px">Si usás la tarjeta de puntos (guarda nombres y teléfonos), inscribí esa base en el Registro Nacional de Bases de Datos de la AAIP: es un trámite gratis por Trámites a Distancia.</p>
       </form>
       <h2 style="margin-bottom:14px">Sucursales</h2><div class="suc" id="s-list"></div></section>
+
+    <section id="p-promo" hidden>
+      <div class="row" style="justify-content:space-between"><h2>Promos</h2><p class="soft" style="margin:0">Se ven arriba de la carta, en las sucursales que elijas.</p></div>
+      <div id="pm-list" style="display:grid;gap:14px;margin-top:14px"></div>
+      <div class="card" style="margin-top:22px"><h3>Promo nueva</h3><div id="pm-new" style="margin-top:10px"></div></div>
+    </section>
 
     <section id="p-cli" hidden>
       <h2 style="margin-bottom:6px">Para mandar hoy</h2>
@@ -279,8 +295,8 @@ async function loadNeg(){
 
 /* ---------- Pestañas ---------- */
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;
- document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));['hoy','carta','cli','suc','reg'].forEach(k=>$('#p-'+k).hidden=k!==tab);renderTab()});
-function renderTab(){if(!D)return;if(tab==='hoy')loadHoy();if(tab==='carta')renderCarta();if(tab==='suc')renderSuc();if(tab==='cli')loadCli();if(tab==='reg')loadReg()}
+ document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));['hoy','carta','promo','cli','suc','reg'].forEach(k=>$('#p-'+k).hidden=k!==tab);renderTab()});
+function renderTab(){if(!D)return;if(tab==='hoy')loadHoy();if(tab==='carta')renderCarta();if(tab==='suc')renderSuc();if(tab==='cli')loadCli();if(tab==='promo')renderPromos();if(tab==='reg')loadReg()}
 
 /* ---------- Hoy ---------- */
 const hoyStr=()=>new Date(Date.now()-3*3600e3).toISOString().slice(0,10);
@@ -302,6 +318,8 @@ function renderCarta(){const cats=[...new Set(D.productos.map(p=>p.cat))];
    <label class="d">Descripción<input data-f="d" value="${esc(p.d)}" maxlength="140"></label>
    <label>Precio<input data-f="p" type="number" min="0" max="10000000" step="10" value="${p.p}" inputmode="numeric"></label>
    <div class="flags"><label><input type="checkbox" data-f="vis" ${p.oculto?'':'checked'}>En la carta</label><label><input type="checkbox" data-f="gf" ${p.gf?'checked':''}>Sin TACC</label><button class="pri save" data-dirty="false">Guardar</button></div>
+   <div class="prow2">${fotoOk(p.foto)?`<img class="pfoto" src="${esc(p.foto)}" alt="">`:''}<button class="mini" data-foto>${p.foto?'Cambiar foto':'📷 Poner foto'}</button>${p.foto?'<button class="mini danger" data-fotox>Quitar foto</button>':''}<button class="mini" data-opt>Opciones${(p.op||[]).length?' ('+(p.op||[]).length+')':''}</button></div>
+   ${OPEN.has(p.c)?opEditor(p):''}
   </div>`).join('')}</div>`).join('')}
 $('#c-list').addEventListener('input',e=>{const r=e.target.closest('.prod');if(r)r.querySelector('.save').dataset.dirty='true'});
 $('#c-list').addEventListener('change',e=>{const r=e.target.closest('.prod');if(r)r.querySelector('.save').dataset.dirty='true'});
@@ -309,8 +327,45 @@ $('#c-list').addEventListener('click',async e=>{const b=e.target.closest('.save'
  const v=f=>r.querySelector(`[data-f="${f}"]`);const n=v('n').value.trim(),pr=Math.round(+v('p').value);
  if(!n){toast('El producto necesita un nombre');return}if(!(pr>=0)){toast('Revisá el precio');return}
  b.disabled=true;
- try{await rpc('pan_producto_guardar',{p_negocio:neg.id,p:{c:p.c,cat:p.cat,n,d:v('d').value.trim(),p:pr,img:p.img,foto:p.foto,gf:v('gf').checked,oculto:!v('vis').checked,op:p.op,orden:p.orden}});
+ const op=OPEN.has(p.c)?opLeer(p.c):p.op;
+ try{await rpc('pan_producto_guardar',{p_negocio:neg.id,p:{c:p.c,cat:p.cat,n,d:v('d').value.trim(),p:pr,img:p.img,foto:p.foto||'',gf:v('gf').checked,oculto:!v('vis').checked,op,orden:p.orden}});OPEN.delete(p.c);delete OPD[p.c];
   toast('Guardado: '+n);await loadNeg()}catch(er){toast(er.message)}finally{b.disabled=false}});
+/* ---------- Opciones de productos ---------- */
+const OPEN=new Set();
+function opEditor(p){const G=(OPD[p.c]=OPD[p.c]||JSON.parse(JSON.stringify(p.op||[])));
+ return `<div class="opx" data-ox="${esc(p.c)}"><b>Opciones de ${esc(p.n)}</b><p class="soft" style="margin:0;font-size:14px">Ej.: "Tamaño" con Chico +$0 y Grande +$500. El cliente elige una de cada grupo. Tocá Guardar arriba para aplicar.</p>
+  ${G.map((g,gi)=>`<div class="opg" data-gi="${gi}"><div class="hd"><label>Grupo<input data-og="t" value="${esc(g.t)}" maxlength="30" placeholder="Ej.: Tamaño"></label><button type="button" class="mini danger" data-ogx>Quitar grupo</button></div>
+   ${g.o.map((o,oi)=>`<div class="opo" data-oi="${oi}"><label>Opción<input data-oo="l" value="${esc(o[0])}" maxlength="40" placeholder="Ej.: Grande"></label><label>Suma $<input data-oo="x" type="number" min="0" max="1000000" step="10" value="${+o[1]}" inputmode="numeric"></label><button type="button" class="mini" data-oox aria-label="Quitar opción">✕</button></div>`).join('')}
+   ${g.o.length<8?'<button type="button" class="mini" data-ooadd>+ Opción</button>':''}</div>`).join('')}
+  ${G.length<6?'<button type="button" class="mini" data-ogadd>+ Grupo de opciones</button>':''}</div>`}
+const OPD={};
+function opLeer(c){const box=document.querySelector(`.opx[data-ox="${CSS.escape(c)}"]`);if(!box)return OPD[c];
+ OPD[c]=[...box.querySelectorAll('.opg')].map(g=>({t:g.querySelector('[data-og=t]').value.trim(),o:[...g.querySelectorAll('.opo')].map(o=>[o.querySelector('[data-oo=l]').value.trim(),Math.round(+o.querySelector('[data-oo=x]').value||0)])}));return OPD[c]}
+const fotoOk=u=>typeof u==='string'&&u.startsWith(SB_URL+'/storage/v1/object/public/pan-fotos/')&&/^[\w\/.:-]+$/.test(u);
+const fotoIn=document.createElement('input');fotoIn.type='file';fotoIn.accept='image/*';fotoIn.hidden=true;document.body.append(fotoIn);let fotoC=null;
+function prodPayload(p,over){return Object.assign({c:p.c,cat:p.cat,n:p.n,d:p.d,p:p.p,img:p.img,foto:p.foto||'',gf:p.gf,oculto:p.oculto,op:p.op||[],orden:p.orden},over)}
+fotoIn.addEventListener('change',async()=>{const f=fotoIn.files[0],c=fotoC;fotoIn.value='';if(!f||!c)return;const p=D.productos.find(x=>x.c===c);if(!p)return;
+ toast('Subiendo la foto…');
+ try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('No se pudo leer la imagen'));const fr=new FileReader();fr.onload=()=>{i.src=fr.result};fr.onerror=()=>no(new Error('No se pudo leer la imagen'));fr.readAsDataURL(f)});
+  const z=480,cv=document.createElement('canvas');cv.width=cv.height=z;const k=Math.min(im.width,im.height);cv.getContext('2d').drawImage(im,(im.width-k)/2,(im.height-k)/2,k,k,0,0,z,z);
+  const blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.82));if(!blob||blob.size>390000)throw new Error('La foto quedó muy pesada, probá con otra');
+  const rnd=Math.random().toString(36).slice(2,8).replace(/[^a-z0-9]/g,'x'),path=neg.id+'/'+c+'-'+rnd+'.jpg';
+  const {error}=await sb.storage.from('pan-fotos').upload(path,blob,{contentType:'image/jpeg',upsert:false});if(error)throw new Error('No se pudo subir la foto: '+error.message);
+  const url=sb.storage.from('pan-fotos').getPublicUrl(path).data.publicUrl,old=p.foto;
+  await rpc('pan_producto_guardar',{p_negocio:neg.id,p:prodPayload(p,{foto:url})});
+  if(fotoOk(old)){try{await sb.storage.from('pan-fotos').remove([old.split('/pan-fotos/')[1]])}catch(x){}}
+  toast('Foto lista: ya se ve en la carta');await loadNeg()}catch(x){toast(x.message)}});
+$('#c-list').addEventListener('click',async e=>{const r=e.target.closest('.prod');if(!r)return;const p=D.productos.find(x=>x.c===r.dataset.id);if(!p)return;
+ if(e.target.closest('[data-foto]')){fotoC=p.c;fotoIn.click();return}
+ if(e.target.closest('[data-fotox]')){const old=p.foto;try{await rpc('pan_producto_guardar',{p_negocio:neg.id,p:prodPayload(p,{foto:''})});if(fotoOk(old)){try{await sb.storage.from('pan-fotos').remove([old.split('/pan-fotos/')[1]])}catch(x){}}toast('Foto quitada');await loadNeg()}catch(x){toast(x.message)}return}
+ if(e.target.closest('[data-opt]')){if(OPEN.has(p.c)){OPEN.delete(p.c)}else{OPEN.add(p.c);delete OPD[p.c]}renderCarta();return}
+ const ox=e.target.closest('.opx');if(!ox)return;const G=opLeer(p.c);const gi=+(e.target.closest('.opg')||{}).dataset?.gi;
+ if(e.target.closest('[data-ogadd]'))G.push({t:'',o:[['',0]]});
+ else if(e.target.closest('[data-ogx]'))G.splice(gi,1);
+ else if(e.target.closest('[data-ooadd]'))G[gi].o.push(['',0]);
+ else if(e.target.closest('[data-oox]')){G[gi].o.splice(+e.target.closest('.opo').dataset.oi,1);if(!G[gi].o.length)G.splice(gi,1)}
+ else return;
+ r.querySelector('.save').dataset.dirty='true';ox.outerHTML=opEditor(p);r.querySelector('.save').dataset.dirty='true'});
 const slug=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,24)||'prod';
 $('#c-new').addEventListener('submit',async e=>{e.preventDefault();const cat=$('#cn-cat').value.trim(),n=$('#cn-n').value.trim(),pr=Math.round(+$('#cn-p').value);
  if(!cat||!n||!(pr>=0)){msg('#cn-msg','Completá categoría, nombre y precio',1);return}
@@ -329,13 +384,19 @@ $('#s-list').innerHTML=D.sucursales.map(s=>{const ml=base+'#mostrador/'+D.negoci
     <div class="row"><input data-pin type="password" inputmode="numeric" maxlength="6" placeholder="4 a 6 números" style="width:150px" autocomplete="new-password" aria-label="Nueva clave de ${esc(s.nombre)}"><button class="pri" data-setpin>Cambiar clave</button></div></div>
   </div>
   <div style="margin-top:14px"><div class="row" style="justify-content:space-between"><b>QR de las mesas (${s.mesas.length})</b><button class="but" data-print>Imprimir carteles</button></div>
-   <div class="qrs" style="margin-top:8px">${s.mesas.map(m=>`<a href="${esc(base+'#m-'+m.token)}" target="_blank" rel="noopener">Mesa ${m.n}</a>`).join('')}</div></div>
+   <div class="qrs" style="margin-top:8px">${s.mesas.map(m=>`<a href="${esc(base+'#m-'+m.token)}" target="_blank" rel="noopener">Mesa ${m.n}</a>`).join('')}</div>
+   <div class="row" style="margin-top:12px"><b>Renovar QR</b><span class="soft" style="font-size:14px">Si alguien se llevó o fotografió un cartel: el QR viejo deja de andar y tenés que imprimir el nuevo.</span></div>
+   <div class="row" style="margin-top:6px"><select data-qrm style="width:auto" aria-label="Mesa a renovar">${s.mesas.map(m=>`<option value="${m.n}">Mesa ${m.n}</option>`).join('')}</select><button class="mini" data-qr1>${QRX===s.id+':1'?'¿Seguro? Tocá de nuevo':'Renovar esta mesa'}</button><button class="mini danger" data-qrall>${QRX===s.id+':all'?'¿Seguro? Se cambian todos':'Renovar todas'}</button></div></div>
  </div>`}).join('')}
 $('#s-list').addEventListener('click',async e=>{const c=e.target.closest('[data-copy]');if(c){try{await navigator.clipboard.writeText(c.dataset.copy);toast('Link copiado')}catch(x){prompt('Copiá el link:',c.dataset.copy)}return}
  const card=e.target.closest('[data-s]');if(!card)return;const s=D.sucursales.find(x=>x.id===card.dataset.s);
  if(e.target.closest('[data-setpin]')){const i=card.querySelector('[data-pin]'),pin=i.value.trim();if(!/^\d{4,6}$/.test(pin)){toast('La clave tiene que tener de 4 a 6 números');return}
   try{await rpc('pan_set_clave',{p_sucursal:s.id,p_pin:pin});i.value='';toast('Clave de '+s.nombre+' cambiada');await loadNeg()}catch(er){toast(er.message)}return}
- if(e.target.closest('[data-print]'))printQR(s)});
+ if(e.target.closest('[data-print]'))printQR(s);
+ const q1=e.target.closest('[data-qr1]'),qa=e.target.closest('[data-qrall]');if(q1||qa){const k=s.id+(qa?':all':':1');const num=qa?null:+card.querySelector('[data-qrm]').value;
+  if(QRX!==k){QRX=k;const sel=card.querySelector('[data-qrm]').value;renderSuc();const c2=document.querySelector(`[data-s="${CSS.escape(s.id)}"] [data-qrm]`);if(c2)c2.value=sel;return}QRX=null;
+  try{const n=await rpc('pan_mesa_renovar',{p_negocio:neg.id,p_sucursal:s.id,p_numero:num});toast(n===1?'QR de la mesa '+num+' renovado: imprimí el cartel nuevo':n+' QR renovados: imprimí los carteles nuevos');await loadNeg()}catch(er){toast(er.message)}}});
+let QRX=null;
 function qrSvg(t){const q=qrcode(0,'M');q.addData(t);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true})}
 function printQR(s){const w=window.open('','_blank');if(!w){toast('Permití las ventanas emergentes para imprimir');return}
  const cards=s.mesas.map(m=>`<div class="c"><div class="b">${esc(D.negocio.nombre)}</div><div class="q">${qrSvg(base+'#m-'+m.token)}</div><div class="m">Mesa ${m.n}</div><div class="h">Escaneá, mirá la carta y pedí desde tu celu</div></div>`).join('');
@@ -378,6 +439,33 @@ function renderClientes(){$('#cl-n').textContent=CL.length;
  $('#cl-list').innerHTML=CL.length?CL.map(c=>`<tr><td>${esc(c.nombre)}</td><td class="num">${esc(c.celu)}</td><td class="num"><b>${+c.puntos}</b></td><td class="num">${+c.visitas}</td><td class="num">${esc(fdia(c.ultima))}</td><td>${[c.vuelta?'Te extrañamos':'',c.avisa_cumple?'Cumpleaños':'',c.promos?'Promos':''].filter(Boolean).join(' · ')||'<span class="soft">Ninguno</span>'}</td><td><button data-qx="${esc(c.id)}">${QX===c.id?'¿Borrar? Tocá de nuevo':'Borrar'}</button></td></tr>`).join(''):'<tr><td colspan="7" class="soft">Todavía no hay clientes con tarjeta.</td></tr>'}
 $('#cl-list').addEventListener('click',async e=>{const b=e.target.closest('[data-qx]');if(!b)return;const id=b.dataset.qx;if(QX!==id){QX=id;renderClientes();return}QX=null;
  try{await rpc('pan_club_quitar',{p_negocio:neg.id,p_cliente:id});toast('Tarjeta borrada');CL=await rpc('pan_club_clientes',{p_negocio:neg.id});renderClientes()}catch(er){toast(er.message)}});
+
+/* ---------- Promos ---------- */
+let PMX=null;
+function pmForm(x){const P=D.productos,comp=Object.entries((x&&x.comp)||{}),oc=new Set((x&&x.ocultaEn)||[]);
+ const crow=([c,q])=>`<div class="comp"><label>Producto<select data-pc>${P.map(p=>`<option value="${esc(p.c)}" ${p.c===c?'selected':''}>${esc(p.n)}</option>`).join('')}</select></label><label>Cantidad<input data-pq type="number" min="1" max="10" value="${+q||1}" inputmode="numeric"></label><button type="button" class="mini" data-pcx aria-label="Quitar producto">✕</button></div>`;
+ return `<div class="pm" data-pm="${x?esc(x.id):''}">
+  <div class="grid"><label>Nombre<input data-pf="n" maxlength="60" value="${x?esc(x.n):''}" placeholder="Ej.: Merienda para 2"></label><label>Precio de la promo<input data-pf="p" type="number" min="1" step="10" value="${x?+x.p:''}" inputmode="numeric"></label><label>Precio "antes" (opcional)<input data-pf="o" type="number" min="1" step="10" value="${x&&x.o?+x.o:''}" inputmode="numeric"></label></div>
+  <label>Descripción<input data-pf="d" maxlength="140" value="${x?esc(x.d||''):''}" placeholder="Ej.: 2 cafés con leche + 4 medialunas"></label>
+  <div><b>Qué incluye</b><div data-pcs style="display:grid;gap:8px;margin-top:6px">${(comp.length?comp:[[P[0]&&P[0].c,1]]).map(crow).join('')}</div><button type="button" class="mini" data-pcadd style="margin-top:6px">+ Producto</button></div>
+  <div><b>Se muestra en</b><div class="sucs">${D.sucursales.map(s=>`<label><input type="checkbox" data-ps="${esc(s.id)}" ${oc.has(s.id)?'':'checked'}>${esc(s.nombre)}</label>`).join('')}</div></div>
+  <label class="chk"><input type="checkbox" data-pf="a" ${!x||x.activa?'checked':''}> <span>Activa (se ve en la carta)</span></label>
+  <div class="row"><button class="pri" data-pmsave>${x?'Guardar':'Crear promo'}</button>${x?`<button class="danger" data-pmdel>${PMX===x.id?'¿Seguro? Tocá de nuevo':'Borrar'}</button>`:''}</div></div>`}
+function renderPromos(){const L=(D.promos||[]).filter(x=>!x.suc);
+ $('#pm-list').innerHTML=L.length?L.map(x=>`<div class="card"><div class="row" style="justify-content:space-between"><h3>${esc(x.n)}</h3><span class="soft">${x.activa?'Activa':'Pausada'}</span></div><div style="margin-top:10px">${pmForm(x)}</div></div>`).join(''):'<p class="soft">Todavía no hay promos.</p>';
+ $('#pm-new').innerHTML=pmForm(null)}
+$('#p-promo').addEventListener('click',async e=>{const f=e.target.closest('.pm');if(!f)return;
+ if(e.target.closest('[data-pcadd]')){if(f.querySelectorAll('.comp').length>=8){toast('Hasta 8 productos por promo');return}const d=document.createElement('div');d.innerHTML=pmForm({comp:{[D.productos[0].c]:1}}).match(/<div class="comp">[\s\S]*?<\/div>/)[0];f.querySelector('[data-pcs]').append(d.firstChild);return}
+ if(e.target.closest('[data-pcx]')){const rows=f.querySelectorAll('.comp');if(rows.length>1)e.target.closest('.comp').remove();return}
+ const id=f.dataset.pm||null;
+ if(e.target.closest('[data-pmdel]')){if(PMX!==id){PMX=id;renderPromos();return}PMX=null;try{await rpc('pan_promo_borrar',{p_negocio:neg.id,p_id:id});toast('Promo borrada');await loadNeg()}catch(x){toast(x.message)}return}
+ if(!e.target.closest('[data-pmsave]'))return;
+ const v=k=>f.querySelector(`[data-pf="${k}"]`),comp={};let bad=false;
+ f.querySelectorAll('.comp').forEach(r=>{const c=r.querySelector('[data-pc]').value,q=Math.round(+r.querySelector('[data-pq]').value);if(!(q>=1&&q<=10))bad=true;comp[c]=(comp[c]||0)+q});
+ if(bad){toast('Cada producto va de 1 a 10 unidades');return}
+ const body={id,n:v('n').value.trim(),d:v('d').value.trim(),p:Math.round(+v('p').value),o:v('o').value?Math.round(+v('o').value):'',comp,activa:v('a').checked,ocultaEn:[...f.querySelectorAll('[data-ps]')].filter(c=>!c.checked).map(c=>c.dataset.ps)};
+ if(!body.n||!(body.p>0)){toast('Poné nombre y precio');return}
+ try{await rpc('pan_promo_guardar',{p_negocio:neg.id,p:body});toast(id?'Promo guardada':'Promo creada: ya se ve en la carta');await loadNeg()}catch(x){toast(x.message)}});
 
 /* ---------- Registro ---------- */
 async function loadReg(){let r;try{r=await rpc('pan_registro_ver',{p_negocio:neg.id})}catch(e){toast(e.message);return}
