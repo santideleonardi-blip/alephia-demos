@@ -228,7 +228,7 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
       </div>
     </section>
 
-    <section id="p-reg" hidden><h2 style="margin-bottom:14px">Registro de cambios</h2><div class="card log"><ul id="r-list"></ul></div></section>
+    <section id="p-reg" hidden><h2 style="margin-bottom:14px">Registro de cambios</h2><div class="card log"><ul id="r-list"></ul></div><div class="card" style="margin-top:14px"><b>¿Ves un ingreso que no reconocés?</b><p class="soft" style="margin:6px 0 10px">Cerrá todas las sesiones abiertas del mostrador y después cambiá la clave en Sucursales.</p><button id="r-cerrar">Cerrar sesiones del mostrador</button></div></section>
     <p class="foot"><a href="../legal/#servicio" target="_blank" rel="noopener">Condiciones del servicio</a> · <a href="../legal/#privacidad" target="_blank" rel="noopener">Privacidad</a></p>
   </main>
 </div>
@@ -400,7 +400,7 @@ let QRX=null;
 function qrSvg(t){const q=qrcode(0,'M');q.addData(t);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true})}
 function printQR(s){const w=window.open('','_blank');if(!w){toast('Permití las ventanas emergentes para imprimir');return}
  const cards=s.mesas.map(m=>`<div class="c"><div class="b">${esc(D.negocio.nombre)}</div><div class="q">${qrSvg(base+'#m-'+m.token)}</div><div class="m">Mesa ${m.n}</div><div class="h">Escaneá, mirá la carta y pedí desde tu celu</div></div>`).join('');
- w.document.write(`<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>Carteles QR · ${esc(s.nombre)}</title><style>body{margin:0;font-family:Nunito,system-ui,sans-serif;color:#2a1a0e}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm;padding:10mm}.c{border:2px solid #6b3a17;border-radius:6mm;padding:6mm;text-align:center;break-inside:avoid}.b{font-weight:900;font-size:16pt}.q{width:42mm;margin:4mm auto}.q svg{width:100%;height:auto;display:block}.m{font-weight:900;font-size:22pt}.h{font-size:10pt;color:#7a6656}@media print{.g{padding:0}}</style><div class="g">${cards}</div><script>onload=()=>print()<\/script></html>`);w.document.close()}
+ w.document.write(`<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>Carteles QR · ${esc(s.nombre)}</title><style>body{margin:0;font-family:Nunito,system-ui,sans-serif;color:#2a1a0e}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm;padding:10mm}.c{border:2px solid #6b3a17;border-radius:6mm;padding:6mm;text-align:center;break-inside:avoid}.b{font-weight:900;font-size:16pt}.q{width:42mm;margin:4mm auto}.q svg{width:100%;height:auto;display:block}.m{font-weight:900;font-size:22pt}.h{font-size:10pt;color:#7a6656}@media print{.g{padding:0}}</style><div class="g">${cards}</div></html>`);w.document.close();w.focus();setTimeout(()=>{try{w.print()}catch(e){}},500)}
 
 $('#lg-form').addEventListener('submit',async e=>{e.preventDefault();msg('#lf-msg','');
  try{await rpc('pan_set_legal',{p_negocio:neg.id,p_razon:$('#lf-r').value,p_cuit:$('#lf-c').value,p_domicilio:$('#lf-d').value,p_email:$('#lf-e').value});msg('#lf-msg','Datos guardados. Ya se ven en Términos y privacidad.');D=await rpc('pan_duena',{p_negocio:neg.id})}catch(er){msg('#lf-msg',er.message,1)}});
@@ -474,6 +474,8 @@ $('#p-promo').addEventListener('click',async e=>{const f=e.target.closest('.pm')
  try{await rpc('pan_promo_guardar',{p_negocio:neg.id,p:body});toast(id?'Promo guardada':'Promo creada: ya se ve en la carta');await loadNeg()}catch(x){toast(x.message)}});
 
 /* ---------- Registro ---------- */
+$('#r-cerrar').addEventListener('click',async e=>{const b=e.currentTarget;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='¿Seguro? Tocá de nuevo para cerrar';setTimeout(()=>{delete b.dataset.ok;b.textContent='Cerrar sesiones del mostrador'},4000);return}
+ delete b.dataset.ok;b.disabled=true;try{const n=await rpc('pan_cerrar_sesiones',{p_negocio:neg.id});toast(n?`Listo: se cerraron ${n} sesiones del mostrador`:'No había sesiones abiertas');loadReg()}catch(x){toast(x.message)}b.disabled=false;b.textContent='Cerrar sesiones del mostrador'});
 async function loadReg(){let r;try{r=await rpc('pan_registro_ver',{p_negocio:neg.id})}catch(e){toast(e.message);return}
  $('#r-list').innerHTML=r.length?r.map(x=>`<li><b>${esc(new Date(x.t).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}</b> · ${esc(x.quien)}${x.suc?' ('+esc(x.suc)+')':''}<br><span class="soft">${esc(x.texto)}</span></li>`).join(''):'<li class="soft">Todavía no hay cambios.</li>'}
 

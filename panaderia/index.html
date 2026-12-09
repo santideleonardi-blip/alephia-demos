@@ -1053,7 +1053,7 @@ function renderBills(){const CL=S.calls.filter(c=>!c.done&&(filter==='todas'||c.
 const REASONS=['Tengo una consulta','Necesito algo para la mesa','Otra cosa'];
 const pendingCall=()=>S.calls.find(c=>!c.done&&c.suc===where.suc&&c.mesa===where.mesa);
 function renderCall(){const c=pendingCall();
- if(c){$('#cl-title').textContent='La moza ya viene';$('#cl-body').innerHTML=`<p style="margin:0;color:var(--soft)">Le avisamos que la mesa ${where.mesa} la necesita: <b>${c.why}</b>.</p>`;return}
+ if(c){$('#cl-title').textContent='La moza ya viene';$('#cl-body').innerHTML=`<p style="margin:0;color:var(--soft)">Le avisamos que la mesa ${where.mesa} la necesita: <b>${esc(c.why)}</b>.</p>`;return}
  $('#cl-title').textContent='¿Para qué la necesitás?';$('#cl-body').innerHTML='<div class="reasons">'+REASONS.map(x=>`<button data-why="${x}">${x}</button>`).join('')+'</div>'}
 
 /* Vista de mesas */
