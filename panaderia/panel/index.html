@@ -208,7 +208,7 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
         </div>
         <label>Mensaje "te extrañamos"<textarea id="cf-mv" maxlength="300" rows="2"></textarea></label>
         <label>Mensaje de cumpleaños<textarea id="cf-mc" maxlength="300" rows="2"></textarea></label>
-        <p class="soft" style="margin:0;font-size:14px">Podés usar {nombre}, {local} y {puntos}: se reemplazan solos en cada mensaje.</p>
+        <p class="soft" style="margin:0;font-size:14px">Podés usar {nombre}, {local} y {puntos}: se reemplazan solos en cada mensaje. Al final de cada mensaje se agrega solo el aviso para darse de baja, que pide la ley. Si alguien responde BAJA, tocá "Baja de avisos" en su fila de la lista de clientes.</p>
         <div id="cf-prox"></div>
         <p class="soft" style="margin:0;font-size:14px">📢 Si un cambio <b>le conviene al cliente</b> (más puntos, premio más barato o nuevo, vencimiento más largo) se aplica al instante. Si <b>lo perjudica</b> (menos puntos, premio más caro, pausado o con otro nombre, vencimiento más corto) se anuncia en "Mi tarjeta" y se aplica a los 7 días, para cumplir con el deber de información al consumidor. Los puntos que ya juntaron nunca se tocan.</p>
         <div class="msg" id="cf-msg" hidden></div>
@@ -286,7 +286,7 @@ async function enter(){const {data}=await sb.auth.getUser();const u=data&&data.u
  await loadNeg()}
 $('#n-pick').onchange=async()=>{neg=negs.find(n=>n.id===$('#n-pick').value);try{localStorage.setItem('pan-duena-neg',neg.id)}catch(e){}await loadNeg()};
 
-const TERMS_V=1;
+const TERMS_V=2;
 async function loadNeg(){
  try{if(!await rpc('pan_condiciones',{p_negocio:neg.id,p_version:TERMS_V})){$('#tm-ac').checked=false;msg('#tm-msg','');show('v-terms');return}}catch(e){toast(e.message);return}
  show('v-app');
@@ -406,11 +406,14 @@ $('#lg-form').addEventListener('submit',async e=>{e.preventDefault();msg('#lf-ms
  try{await rpc('pan_set_legal',{p_negocio:neg.id,p_razon:$('#lf-r').value,p_cuit:$('#lf-c').value,p_domicilio:$('#lf-d').value,p_email:$('#lf-e').value});msg('#lf-msg','Datos guardados. Ya se ven en Términos y privacidad.');D=await rpc('pan_duena',{p_negocio:neg.id})}catch(er){msg('#lf-msg',er.message,1)}});
 
 /* ---------- Clientes y puntos ---------- */
-let CF=null,CL=[],AV=null,QX=null;
+let CF=null,CL=[],AV=null,QX=null,BX=null;
 const fdia=t=>new Date(t).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'2-digit'});
 async function loadCli(){try{[CF,CL,AV]=await Promise.all([rpc('pan_club_config',{p_negocio:neg.id}),rpc('pan_club_clientes',{p_negocio:neg.id}),rpc('pan_club_para_avisar',{p_negocio:neg.id})])}catch(e){toast(e.message);return}
  renderAvisos();renderCfg();renderPremios();renderClientes()}
-function waLink(c,tpl){const t=String(tpl||'').replace(/\{nombre\}/g,String(c.nombre).split(' ')[0]).replace(/\{local\}/g,D.negocio.nombre).replace(/\{puntos\}/g,c.puntos);
+// Ley 25.326 art. 27 inc. 3, Decreto 1558/01 art. 27 y Disposición DNPDP 4/2009: toda comunicación con fines
+// publicitarios debe indicar cómo pedir el retiro o bloqueo, con la transcripción de esas normas. Se agrega siempre.
+const BAJA_PIE='\n\n—\nSi no querés recibir más estos mensajes, respondé BAJA y te sacamos de la lista.\nLey 25.326, art. 27, inc. 3: «El titular podrá en cualquier momento solicitar el retiro o bloqueo de su nombre de los bancos de datos a los que se refiere el presente artículo». Decreto 1558/01, art. 27: «En toda comunicación con fines de publicidad que se realice por correo, teléfono, correo electrónico, Internet u otro medio a distancia a conocer, se deberá indicar, en forma expresa y destacada, la posibilidad del titular del dato de solicitar el retiro o bloqueo, total o parcial, de su nombre de la base de datos. A pedido del interesado, se deberá informar el nombre del responsable o usuario del banco de datos que proveyó la información».';
+function waLink(c,tpl){const t=String(tpl||'').replace(/\{nombre\}/g,String(c.nombre).split(' ')[0]).replace(/\{local\}/g,D.negocio.nombre).replace(/\{puntos\}/g,c.puntos)+BAJA_PIE;
  const n=String(c.celu).replace(/\D/g,'');return /^\d{10,15}$/.test(n)?'https://wa.me/'+n+'?text='+encodeURIComponent(t):null}
 function renderAvisos(){const M=AV.mensajes||{};$('#av-vh').textContent='Clientes que no vienen hace más de '+AV.dias+' días y quieren que les avises.';
  const row=(c,tipo,sub)=>{const l=waLink(c,M[tipo]);return `<div class="cl-row"><div><b>${esc(c.nombre)}</b><div class="soft" style="font-size:14px">${sub}</div></div>${l?`<a class="wa" href="${esc(l)}" target="_blank" rel="noopener" data-av="${esc(c.id)}" data-tipo="${tipo}">Mandar por WhatsApp</a>`:'<span class="soft">Celular inválido</span>'}</div>`};
@@ -436,8 +439,11 @@ $('#pr-list').addEventListener('click',async e=>{const b=e.target.closest('[data
  b.disabled=true;try{const x=await rpc('pan_premio_guardar',{p_negocio:neg.id,p_id:r.dataset.pr,p_nombre:v('n').value,p_puntos:Math.round(+v('p').value),p_activo:v('a').checked});toast(x&&x.programado?'Se aplica el '+fdl(x.programado)+' (se avisa antes a tus clientes)':'Premio guardado');CF=await rpc('pan_club_config',{p_negocio:neg.id});renderPremios()}catch(er){toast(er.message)}finally{b.disabled=false}});
 $('#pr-new').addEventListener('submit',async e=>{e.preventDefault();try{await rpc('pan_premio_guardar',{p_negocio:neg.id,p_id:null,p_nombre:$('#pn-n').value,p_puntos:Math.round(+$('#pn-p').value),p_activo:true});$('#pr-new').reset();toast('Premio agregado');CF=await rpc('pan_club_config',{p_negocio:neg.id});renderPremios()}catch(er){toast(er.message)}});
 function renderClientes(){$('#cl-n').textContent=CL.length;
- $('#cl-list').innerHTML=CL.length?CL.map(c=>`<tr><td>${esc(c.nombre)}</td><td class="num">${esc(c.celu)}</td><td class="num"><b>${+c.puntos}</b></td><td class="num">${+c.visitas}</td><td class="num">${esc(fdia(c.ultima))}</td><td>${[c.vuelta?'Te extrañamos':'',c.avisa_cumple?'Cumpleaños':'',c.promos?'Promos':''].filter(Boolean).join(' · ')||'<span class="soft">Ninguno</span>'}</td><td><button data-qx="${esc(c.id)}">${QX===c.id?'¿Borrar? Tocá de nuevo':'Borrar'}</button></td></tr>`).join(''):'<tr><td colspan="7" class="soft">Todavía no hay clientes con tarjeta.</td></tr>'}
-$('#cl-list').addEventListener('click',async e=>{const b=e.target.closest('[data-qx]');if(!b)return;const id=b.dataset.qx;if(QX!==id){QX=id;renderClientes();return}QX=null;
+ $('#cl-list').innerHTML=CL.length?CL.map(c=>`<tr><td>${esc(c.nombre)}</td><td class="num">${esc(c.celu)}</td><td class="num"><b>${+c.puntos}</b></td><td class="num">${+c.visitas}</td><td class="num">${esc(fdia(c.ultima))}</td><td>${[c.vuelta?'Te extrañamos':'',c.avisa_cumple?'Cumpleaños':'',c.promos?'Promos':''].filter(Boolean).join(' · ')||'<span class="soft">Ninguno</span>'}</td><td>${c.vuelta||c.avisa_cumple||c.promos?`<button data-ba="${esc(c.id)}" title="Si el cliente respondió BAJA o te pidió que no le escribas más">${BX===c.id?'¿Dar de baja? Tocá de nuevo':'Baja de avisos'}</button> `:''}<button data-qx="${esc(c.id)}">${QX===c.id?'¿Borrar? Tocá de nuevo':'Borrar'}</button></td></tr>`).join(''):'<tr><td colspan="7" class="soft">Todavía no hay clientes con tarjeta.</td></tr>'}
+$('#cl-list').addEventListener('click',async e=>{const ba=e.target.closest('[data-ba]');
+ if(ba){const id=ba.dataset.ba;if(BX!==id){BX=id;renderClientes();return}BX=null;
+  try{await rpc('pan_club_baja_avisos',{p_negocio:neg.id,p_cliente:id});toast('Listo: ese cliente ya no recibe avisos');[CL,AV]=await Promise.all([rpc('pan_club_clientes',{p_negocio:neg.id}),rpc('pan_club_para_avisar',{p_negocio:neg.id})]);renderClientes();renderAvisos()}catch(er){toast(er.message)}return}
+ const b=e.target.closest('[data-qx]');if(!b)return;const id=b.dataset.qx;if(QX!==id){QX=id;renderClientes();return}QX=null;
  try{await rpc('pan_club_quitar',{p_negocio:neg.id,p_cliente:id});toast('Tarjeta borrada');CL=await rpc('pan_club_clientes',{p_negocio:neg.id});renderClientes()}catch(er){toast(er.message)}});
 
 /* ---------- Promos ---------- */
