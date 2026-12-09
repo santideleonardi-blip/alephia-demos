@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Taller Torque</title>
+<meta name="claude:search" content="Demo de un sistema para talleres de autos llamado Taller Torque, con mecánica, chapa y pintura y detailing que se pueden prender o apagar. El cliente saca turno y pide presupuesto, el taller maneja los autos en un tablero y una agenda con presupuestos por ítem, y el cliente sigue el arreglo y aprueba cada ítem. Incluye marca configurable, presupuestos rápidos, repuestos, mecánicos asignados y recordatorios de service. Estilo oscuro de estudio de autos de alta gama, con una foto de un auto que se compara antes y después del arreglo deslizando.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: concesionaria de alta gama: calma, precisión, nada sobra
+   IDEA: el estudio de fotos de autos: fondo oscuro, una barra de luz arriba y el piso que refleja
+   PICTURE: coupé plateado que aparece cuando se prende la luz del estudio, con su reflejo en el piso
+   COLOUR and TYPE: grafito profundo, titanio y plata, un azul hielo para lo activo; Michroma ancha para títulos, Manrope para texto
+   LAYOUT: barra fija, vistas por hash, tablero y agenda en el panel, configuración de servicios */
+:root{color-scheme:dark;--bg:#0b0d10;--bg2:#101318;--card:#15191e;--line:#252b33;--ink:#eef1f4;--mute:#8e97a1;--sky:#a9c8e8;--skyT:#bcd6f0;--or:#d9dfe6;--ok:#55c595;--warn:#e9b866;--bad:#ff8c7a;--r:16px;--metal:linear-gradient(180deg,#fbfcfd 0%,#d6dce2 48%,#aeb6bf 100%)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Michroma,Manrope,sans-serif;font-weight:400;line-height:1.12;margin:0;text-wrap:balance;letter-spacing:.01em}
+h3{font-family:Manrope,sans-serif;font-weight:700;line-height:1.2;margin:0;letter-spacing:-.005em}
+h2{font-size:clamp(22px,2.8vw,32px)}h3{font-size:19px}p{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.btn{font:inherit;font-weight:700;font-size:15px;border:0;border-radius:999px;padding:12px 24px;min-height:46px;background:var(--metal);color:var(--btnInk,#0b0d10);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 1px 0 #fff,0 10px 30px -12px rgba(200,215,230,.55);transition:transform .2s,box-shadow .2s}
+.btn:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 #fff,0 14px 34px -12px rgba(200,215,230,.75)}
+.btn.gh{background:rgba(255,255,255,.03);color:var(--ink);box-shadow:inset 0 0 0 1px #3a424c}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+:focus-visible{outline:2px solid var(--skyT);outline-offset:2px}
+input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:#0e1115;border:1px solid var(--line);border-radius:12px;padding:10px 13px;width:100%;min-height:46px}
+input:focus,textarea:focus,select:focus{border-color:#4a5562}
+label{display:grid;gap:6px;font-size:14px;color:var(--mute);font-weight:500}
+.mute{color:var(--mute)}.small{font-size:14px}
+.view{display:none}.view.on{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.demo{font-size:13px;color:var(--mute);text-align:center;padding:6px 16px;background:#08090b;border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:20;background:rgba(11,13,16,.78);backdrop-filter:blur(16px) saturate(1.2);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:16px;min-height:66px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;font:400 15px/1 Michroma,sans-serif;letter-spacing:.14em}
+.logo svg,.lmark img{width:30px;height:30px;display:block}.lmark img{object-fit:contain;border-radius:6px}
+.hlogo img{height:clamp(56px,8vw,88px);width:auto;max-width:240px;object-fit:contain;margin:0 auto 18px;display:block}
+.nav{display:flex;gap:2px;margin-left:auto;flex-wrap:wrap}
+.nav a{color:var(--mute);text-decoration:none;padding:10px 14px;border-radius:999px;font-weight:600;font-size:14.5px;transition:color .2s}
+.nav a:hover{color:var(--ink)}
+.nav a.on{color:var(--ink);background:rgba(255,255,255,.06)}
+.nav a.shop{box-shadow:inset 0 0 0 1px #3a424c;margin-left:6px}
+@media(max-width:640px){.nav{margin-left:0;width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:8px}.nav a{flex:none}}
+</style>
+<div class="demo">Demo hecha por Alephia. El taller, los autos y los precios son de ejemplo.</div>
+<header class="top"><div class="wrap">
+  <a class="logo" href="#inicio"><span id="lmark" class="lmark"></span><span id="lname">TALLER TORQUE</span></a>
+  <nav class="nav" aria-label="Secciones">
+    <a href="#inicio" data-v="inicio">Inicio</a>
+    <a href="#turno" data-v="turno">Sacar turno</a>
+    <a href="#seguimiento" data-v="seguimiento">Seguir mi auto</a>
+    <a href="#taller" data-v="taller" class="shop">Panel del taller</a>
+  </nav>
+</div></header>
+
+<style>
+.hero{position:relative;overflow:hidden;background:radial-gradient(120% 70% at 50% -10%,#232a33 0,#12161b 45%,#0b0d10 75%);isolation:isolate}
+.hero .wrap{padding-top:clamp(40px,6vw,76px);position:relative;z-index:2;text-align:center}
+.hero h1{font-size:clamp(30px,5.6vw,72px);letter-spacing:.08em;background:linear-gradient(180deg,#fff 30%,#9aa4ae);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:clamp(16px,1.5vw,19px);max-width:34em;margin:18px auto 0;color:#b8c0c8}
+.hero .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:28px;justify-content:center}
+.lightbar{position:absolute;top:0;left:50%;width:min(70%,820px);height:3px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#fff 20%,#fff 80%,transparent);box-shadow:0 0 40px 10px rgba(220,232,245,.35),0 0 140px 50px rgba(200,220,240,.12);z-index:1;animation:on 1.4s .2s both cubic-bezier(.2,.8,.2,1)}
+@keyframes on{0%{opacity:0;width:0}60%{opacity:.6}100%{opacity:1}}
+.hero{padding-bottom:clamp(36px,5vw,64px)}
+.cmp{position:relative;max-width:940px;margin:clamp(26px,3.5vw,44px) auto 0;aspect-ratio:668/360;border-radius:20px;overflow:hidden;border:1px solid #2a3139;box-shadow:0 50px 90px -40px #000,0 0 0 1px rgba(255,255,255,.03);user-select:none;-webkit-user-select:none;animation:rise 1.6s .4s both cubic-bezier(.2,.8,.2,1);background:#0b0d10}
+@keyframes rise{from{opacity:0;filter:brightness(.15)}to{opacity:1;filter:none}}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.cmp .af{clip-path:inset(0 0 0 var(--x))}
+.cmp .hd{position:absolute;top:0;bottom:0;left:var(--x);width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 18px rgba(255,255,255,.6);pointer-events:none}
+.cmp .hd span{position:absolute;top:50%;left:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:var(--metal);box-shadow:0 8px 24px rgba(0,0,0,.5),inset 0 1px 0 #fff}
+.cmp .hd span::before,.cmp .hd span::after{content:"";position:absolute;top:50%;width:0;height:0;margin-top:-6px;border:6px solid transparent}
+.cmp .hd span::before{left:8px;border-right-color:#0b0d10}.cmp .hd span::after{right:8px;border-left-color:#0b0d10}
+.cmp .lb{position:absolute;top:16px;font:400 11px Michroma,sans-serif;letter-spacing:.14em;text-transform:uppercase;background:rgba(8,10,12,.62);backdrop-filter:blur(8px);color:#eef1f4;padding:7px 12px;border-radius:999px;pointer-events:none}
+.cmp .lb.l{left:16px}.cmp .lb.r{right:16px}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:ew-resize;min-height:0}
+.cmp:has(input:focus-visible){outline:2px solid var(--skyT);outline-offset:3px}
+.cap{color:var(--mute);font-size:13px;margin-top:12px;text-align:center}
+.svc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;padding:clamp(48px,7vw,88px) 0}
+.sv{background:linear-gradient(180deg,#171b21,#111418);border:1px solid var(--line);border-radius:var(--r);padding:26px;display:grid;gap:12px;align-content:start;position:relative;overflow:hidden}
+.sv::before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent)}
+.sv svg{width:46px;height:46px}
+.sv ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:0;font-size:15px}
+.sv li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:9px 0}
+.sv li span:last-child{white-space:nowrap;font-weight:600;color:#d9dfe6}
+.flow{background:#08090b;border-block:1px solid var(--line)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,3vw,36px);padding:clamp(40px,6vw,72px) 0;margin:0;list-style:none}
+.steps li{border-top:1px solid #3a424c;padding-top:18px;position:relative}
+.steps li::before{content:"";position:absolute;top:-1px;left:0;width:40px;height:1px;background:#fff}
+.steps b{font:400 12px Michroma,sans-serif;letter-spacing:.12em;color:var(--mute)}
+.steps h3{margin:8px 0 6px}
+.foot{padding:32px 0 56px;color:var(--mute);font-size:14px}
+@media(max-width:820px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.steps{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main>
+<section class="view" id="v-inicio">
+  <div class="hero">
+    <div class="lightbar" aria-hidden="true"></div>
+    <div class="wrap">
+      <div id="hlogo" class="hlogo"></div><h1 id="hname">TALLER TORQUE</h1>
+      <p id="tagline"></p>
+      <div class="row"><a class="btn" href="#turno">Sacar turno</a><a class="btn gh" href="#seguimiento">Seguir mi auto</a></div>
+    </div>
+    <div class="wrap"><div class="cmp" id="cmp" style="--x:50%">
+      <img src="antes.jpg" alt="Sedán plateado con la puerta abollada y la pintura opaca, antes del arreglo">
+      <img class="af" src="despues.jpg" alt="El mismo sedán reparado, con la chapa lisa y la pintura brillante">
+      <div class="hd" aria-hidden="true"><span></span></div>
+      <span class="lb l">Antes</span><span class="lb r">Después</span>
+      <input type="range" min="0" max="100" value="50" step="0.5" aria-label="Comparar el auto antes y después del arreglo">
+    </div><p class="cap">Deslizá para ver el antes y el después. Imagen de ejemplo.</p></div>
+  </div>
+  <div class="wrap"><div class="svc" id="svc"></div></div>
+  <div class="flow"><div class="wrap"><ol class="steps">
+    <li><b>PASO 1</b><h3>Sacás turno</h3><p class="mute">Elegís el servicio, el día y el horario desde el celular.</p></li>
+    <li><b>PASO 2</b><h3>Revisamos el auto</h3><p class="mute">Lo recibimos con un registro de cómo llegó y lo revisamos.</p></li>
+    <li><b>PASO 3</b><h3>Aprobás ítem por ítem</h3><p class="mute">Te llega el presupuesto detallado y elegís qué se hace.</p></li>
+    <li><b>PASO 4</b><h3>Lo retirás</h3><p class="mute">Te avisamos cuando está listo, con fotos del trabajo.</p></li>
+  </ol></div></div>
+  <div class="wrap foot"><span id="fname">Taller Torque</span> es un taller de ejemplo. Demo del sistema hecha por Alephia, alephia.dev</div>
+</section>
+
+<style>
+.page{padding:clamp(28px,4vw,56px) 0 72px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);margin-top:24px;align-items:start}
+.box{background:linear-gradient(180deg,#161a20,#121519);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,2.4vw,26px)}
+.box+.box{margin-top:16px}
+.box>h3{margin-bottom:14px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.full{grid-column:1/-1}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.opt{font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:#0f1216;color:var(--ink);cursor:pointer;text-align:left}
+.opt.on{border-color:#cfd6de;background:#20262d;box-shadow:0 0 0 1px #cfd6de inset}
+.opt small{display:block;font-weight:500;color:var(--mute);font-size:13px}
+.big3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.big3 .opt{padding:14px;display:grid;gap:4px}
+.pk{display:grid;gap:8px}
+.pk .opt{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.pk .opt span:last-child{white-space:nowrap}
+.carw{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:18px;align-items:start}
+.car{width:100%;height:auto;display:block}
+.car .pn rect{stroke:#7f8a92;stroke-width:1;transition:fill .2s}
+.car.inter .pn{cursor:pointer}.car.inter .pn:hover rect{stroke:#fff;stroke-width:2}
+.leg{display:grid;gap:8px;font-size:14px}
+.leg i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:8px}
+.days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.days .opt{flex:none;scroll-snap-align:start;text-align:center;min-width:74px}
+.hours{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.opt:disabled{opacity:.4;text-decoration:line-through;cursor:not-allowed}
+.est{font:400 clamp(22px,2.8vw,30px)/1.2 Michroma,sans-serif;margin:4px 0;white-space:nowrap}
+.drop{display:flex;align-items:center;justify-content:center;border:1.5px dashed var(--line);border-radius:12px;padding:14px;cursor:pointer;color:var(--mute);min-height:56px;text-align:center}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.thumbs img{background:#0e1115;width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}
+.lines{width:100%;border-collapse:collapse;font-size:15px}
+.lines td{padding:9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.lines td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lines tr.tot td{border:0;font-weight:700;font-size:18px;padding-top:12px}
+.conf{text-align:center;padding:clamp(28px,5vw,56px)}
+.conf .code{font:400 clamp(30px,5vw,48px)/1.1 Michroma,sans-serif;margin:14px 0;letter-spacing:.06em;color:#fff}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.fields{grid-template-columns:minmax(0,1fr)}.carw{grid-template-columns:minmax(0,1fr)}.carw .car{max-width:200px;margin:0 auto}}
+</style>
+<section class="view" id="v-turno"><div class="page"><div class="wrap">
+  <h2>Sacá turno</h2>
+  <p class="mute">Elegí qué necesita tu auto y el horario que te quede cómodo.</p>
+  <div id="bk"></div>
+</div></div></section>
+
+<style>
+.tb{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;margin:22px 0 18px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tabs button{font:inherit;font-weight:700;font-size:15px;background:none;border:0;color:var(--mute);padding:12px 14px;min-height:44px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--ink);border-color:#fff}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.sum b{display:block;font:400 clamp(20px,2.4vw,26px)/1.3 Michroma,sans-serif;white-space:nowrap}
+.sum span{color:var(--mute);font-size:14px}
+.filt{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.kb{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(240px,1fr);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px}
+.col{scroll-snap-align:start;background:#0e1115;border:1px solid var(--line);border-radius:var(--r);padding:10px;min-height:220px}
+.col h3{font-size:17px;display:flex;justify-content:space-between;padding:4px 4px 10px}
+.col h3 span{color:var(--mute)}
+.card{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;cursor:pointer}
+.card:hover{border-color:#4a5562}
+.card .t{font-weight:700;margin-top:8px}
+.card .m{font-size:13px;color:var(--mute)}
+.card .f{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-top:8px;font-size:14px}
+.tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap;background:rgba(169,200,232,.13);color:var(--skyT)}
+.tag.o{background:rgba(214,190,150,.14);color:#e3cfa8}
+.tag.g{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.tag.w{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.empty{color:var(--mute);font-size:14px;padding:6px 4px}
+.plate{display:inline-grid;background:#f6f7f8;color:#111;border-radius:6px;overflow:hidden;font:700 16px/1.2 Manrope,sans-serif;letter-spacing:.06em;text-align:center;border:1px solid #c5ccd3;min-width:108px;white-space:nowrap}
+.plate i{font-style:normal;background:#1f4fa8;color:#fff;font-size:8px;letter-spacing:.08em;padding:2px 6px;font-weight:700}
+.plate span{padding:2px 8px 3px}
+.ag{display:grid;gap:18px}
+.ag h3{font-size:19px;margin-bottom:8px}
+.slot:hover{border-color:#4a5562}.slot{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;width:100%;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.slot b{font:400 18px Michroma,sans-serif;white-space:nowrap}
+.cfg{display:grid;gap:16px;max-width:760px}
+.sw{display:flex;gap:16px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.sw p{font-size:14px;color:var(--mute)}
+.acc i{display:inline-block;width:16px;height:16px;border-radius:50%;margin-right:8px;vertical-align:-3px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.lprev{width:64px;height:64px;border-radius:12px;border:1px solid var(--line);display:grid;place-items:center;background:#0e1115;overflow:hidden}.lprev img{max-width:56px;max-height:56px;object-fit:contain}
+.quick{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}.quick .opt{flex:none;scroll-snap-align:start;font-size:14px;min-width:150px}
+.it tr.nw td{animation:nw 1.6s ease-out}@keyframes nw{from{background:rgba(85,197,149,.22)}to{background:transparent}}
+.rs{font:inherit;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;margin-top:4px;border:1px solid var(--line);background:#0e1115;cursor:pointer;min-height:28px}
+.rs.falta{color:var(--bad)}.rs.pedido{color:var(--warn)}.rs.llego{color:var(--ok)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:16px}.kv div{background:#0e1115;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.kv span{display:block;font-size:13px;color:var(--mute)}.kv b{font-size:16px}
+.tg{position:relative;flex:none;width:58px;height:34px;border-radius:999px;border:0;background:var(--line);cursor:pointer;transition:background .2s}
+.tg::after{content:"";position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.tg[aria-checked=true]{background:var(--metal)}.tg[aria-checked=true]::after{background:#0b0d10}.tg[aria-checked=true]::after{transform:translateX(24px)}
+@media(max-width:760px){.sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="view" id="v-taller"><div class="page"><div class="wrap">
+  <div class="tb"><div><h2>Panel del taller</h2><p class="mute">Tocá un auto para ver su orden de trabajo.</p></div><button class="btn gh" id="reset" type="button">Reiniciar demo</button></div>
+  <div class="tabs" role="tablist"><button type="button" data-t="tablero" class="on">Tablero</button><button type="button" data-t="agenda">Agenda</button><button type="button" data-t="avisos">Recordatorios</button><button type="button" data-t="config">Configuración</button></div>
+  <div id="shop"></div>
+</div></div></section>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(8,10,12,.55);opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:var(--bg);border-left:1px solid var(--line);z-index:41;transform:translateX(102%);transition:transform .35s cubic-bezier(.2,.8,.2,1);overflow-y:auto;overscroll-behavior:contain}
+.sheet.on{transform:none}
+.sh{position:sticky;top:0;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(10px);display:flex;gap:14px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line);z-index:2}
+.x{margin-left:auto;font:inherit;font-size:22px;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:999px;width:44px;height:44px;cursor:pointer;flex:none}
+.sb{padding:18px 20px 40px;display:grid;gap:14px}
+.states{display:flex;gap:6px;flex-wrap:wrap}
+.states span{font-size:13px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}
+.states span.d{color:var(--ink)}
+.states span.c{background:var(--metal);border-color:#cfd6de;color:#0b0d10;font-weight:700}
+.bigb{width:100%;min-height:56px;font-size:17px}
+.it td:first-child{padding-right:10px}
+.it .st{font-size:12px;font-weight:700;white-space:nowrap}
+.del{background:none;border:0;color:var(--mute);font-size:20px;cursor:pointer;min-width:36px;min-height:36px}
+.add{display:grid;grid-template-columns:minmax(0,1fr) 130px 120px auto;gap:8px;margin-top:12px;align-items:end}
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px}
+.checks label{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;min-height:40px;cursor:pointer}
+.checks input{width:20px;height:20px;min-height:0;accent-color:var(--or)}
+.msg{background:#0f2a1d;border:1px solid #1f5a3d;border-radius:14px 14px 14px 4px;padding:14px;font-size:15px;white-space:pre-wrap}
+.hist{display:grid;gap:8px}
+.hist div{display:flex;justify-content:space-between;gap:12px;font-size:15px;border-top:1px solid var(--line);padding-top:8px}
+@media(max-width:560px){.add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.add input:first-child{grid-column:1/-1}.checks{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="scrim" id="scrim"></div>
+<aside class="sheet" id="sheet" aria-label="Orden de trabajo" aria-hidden="true"></aside>
+
+<style>
+.find{display:flex;gap:10px;margin-top:20px;max-width:520px}
+.find input{text-transform:uppercase}
+.ex{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.trk{margin-top:26px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(18px,3vw,36px);align-items:start}
+.tl{list-style:none;margin:16px 0 0;padding:0}
+.tl li{position:relative;padding:0 0 20px 32px;color:var(--mute)}
+.tl li::before{content:"";position:absolute;left:7px;top:22px;bottom:0;width:2px;background:var(--line)}
+.tl li:last-child::before{display:none}
+.tl li i{position:absolute;left:0;top:3px;width:16px;height:16px;border-radius:50%;border:2px solid var(--line);background:var(--bg)}
+.tl li.d{color:var(--ink)}.tl li.d i{background:var(--or);border-color:var(--or)}.tl li.d::before{background:var(--or)}
+.tl li.c i{box-shadow:0 0 0 6px rgba(217,223,230,.18)}
+.tl small{display:block;font-size:13px;color:var(--mute)}
+.ap{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.ap button{font:inherit;font-size:14px;font-weight:700;min-height:40px;padding:0 12px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.ap button.y.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.ap button.n.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.gal img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
+.nx{background:linear-gradient(180deg,#1a2129,#13181e);border-color:#33414f}
+@media(max-width:860px){.trk{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="view" id="v-seguimiento"><div class="page"><div class="wrap">
+  <h2>Seguí tu auto</h2>
+  <p class="mute">Escribí el código que te mandamos por WhatsApp.</p>
+  <form class="find" id="findF"><input id="code" placeholder="Por ejemplo TT-1042" aria-label="Código de seguimiento" autocomplete="off"><button class="btn" type="submit">Buscar</button></form>
+  <div class="ex" id="ex"></div>
+  <div id="trk"></div>
+</div></div></section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>(n<0?'−':'')+'$ '+Math.abs(Math.round(n)).toLocaleString('es-AR');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SV={mec:'Mecánica',pin:'Chapa y pintura',det:'Detailing'};
+const SVD={mec:'Service, frenos, tren delantero, diagnóstico computarizado y todo lo que haga falta para que el auto ande bien.',pin:'Rayones, bollos y choques. Igualamos el color y dejamos la chapa como de fábrica.',det:'Lavado premium, pulido, tratamiento cerámico e interior a fondo para que el auto brille.'};
+const ICO={mec:'<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="21" fill="#0e1115" stroke="#3a424c"/><circle cx="22" cy="22" r="7" fill="none" stroke="#dfe4ea" stroke-width="2.4"/><g stroke="#dfe4ea" stroke-width="2.4" stroke-linecap="round"><path d="M22 9v5M22 30v5M9 22h5M30 22h5M12.8 12.8l3.5 3.5M27.7 27.7l3.5 3.5M12.8 31.2l3.5-3.5M27.7 16.3l3.5-3.5"/></g></svg>',pin:'<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="21" fill="#0e1115" stroke="#3a424c"/><rect x="13" y="12" width="15" height="10" rx="2.5" fill="none" stroke="#dfe4ea" stroke-width="2.2"/><path d="M28 16h3v7H21v4" fill="none" stroke="#dfe4ea" stroke-width="2.2"/><rect x="18.5" y="27" width="5" height="8" rx="1.5" fill="#dfe4ea"/></svg>',det:'<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="21" fill="#0e1115" stroke="#3a424c"/><path d="M21 11l2.6 7.4L31 21l-7.4 2.6L21 31l-2.6-7.4L11 21l7.4-2.6z" fill="#dfe4ea"/><path d="M31 10l1 2.9 2.9 1-2.9 1-1 2.9-1-2.9-2.9-1 2.9-1z" fill="#a9c8e8"/></svg>'};
+const SINT=['Service de aceite y filtros','Ruido o vibración al frenar','Luz de check encendida','Tironea o pierde fuerza','No arranca o batería','Aire acondicionado','Tren delantero o alineación','Otro problema'];
+const PK=[{k:'lav',n:'Lavado premium',p:35000,d:'2 horas'},{k:'int',n:'Interior a fondo',p:85000,d:'1 día'},{k:'pul',n:'Pulido y encerado',p:120000,d:'1 día'},{k:'opt',n:'Restauración de ópticas',p:45000,d:'3 horas'},{k:'cer',n:'Tratamiento cerámico',p:320000,d:'2 días'}];
+const PKN=Object.fromEntries(PK.map(p=>[p.k,p]));
+const DM={'Rayón':{c:'#a9c8e8',p:60000},'Bollo':{c:'#f2b54f',p:95000},'Choque':{c:'#e0533b',p:190000}};
+const DMK=Object.keys(DM);
+const P=[['capot','Capot'],['techo','Techo'],['baul','Baúl'],['gdi','Guardabarros del. izq.'],['gdd','Guardabarros del. der.'],['pdi','Puerta del. izq.'],['pdd','Puerta del. der.'],['pti','Puerta tras. izq.'],['ptd','Puerta tras. der.'],['gti','Guardabarros tras. izq.'],['gtd','Guardabarros tras. der.'],['pgd','Paragolpes delantero'],['pgt','Paragolpes trasero']];
+const PN=Object.fromEntries(P);
+const SH={pgd:[60,18,120,16,8],capot:[64,38,112,98,24],techo:[68,192,104,116,12],baul:[68,354,104,52,16],pgt:[60,410,120,16,8],gdi:[30,62,30,84,14],gdd:[180,62,30,84,14],pdi:[30,152,30,92,10],pdd:[180,152,30,92,10],pti:[30,250,30,90,10],ptd:[180,250,30,90,10],gti:[30,346,30,62,14],gtd:[180,346,30,62,14]};
+const ST=['Turno','Diagnóstico','Presupuesto','En trabajo','Listo','Entregado'];
+const NEXT=['Recibir el auto','Enviar presupuesto al cliente','Empezar el trabajo','Marcar como listo','Entregar el auto'];
+const CAT={mec:[['Service de aceite y filtros','mo',35000],['Aceite sintético 5W30 (4 L)','rep',48000],['Filtro de aceite','rep',12000],['Filtro de aire','rep',14000],['Pastillas de freno delanteras','rep',68000],['Alineación y balanceo','mo',38000],['Diagnóstico computarizado','mo',25000],['Kit de distribución','rep',185000],['Batería 65 Ah','rep',140000],['Mano de obra (1 hora)','mo',30000]],pin:[['Pintura de paño','mo',95000],['Desabollado de paño','mo',70000],['Pulido de paño','mo',30000],['Materiales de pintura','rep',48000]],det:[]};
+const RS={falta:'Falta pedir',pedido:'Pedido',llego:'En el taller'},RSK=Object.keys(RS);
+const ACC={plata:['Plata','linear-gradient(180deg,#fbfcfd 0%,#d6dce2 48%,#aeb6bf 100%)','#0b0d10'],hielo:['Azul hielo','linear-gradient(180deg,#f4f9ff 0%,#bcd6f0 50%,#86a9cc 100%)','#0b0d10'],rojo:['Rojo','linear-gradient(180deg,#ff9b90 0%,#e3483c 52%,#a9271f 100%)','#fff'],oro:['Dorado','linear-gradient(180deg,#f8ecc9 0%,#d9b56c 52%,#a57d36 100%)','#0b0d10'],verde:['Verde','linear-gradient(180deg,#d3eedc 0%,#74b98e 52%,#3c7a56 100%)','#0b0d10']};
+const DANOS=['Rayones previos','Bollos previos','Vidrios o faros dañados','Llantas marcadas','Tapizado dañado','Objetos de valor'];
+const COMB=['Reserva','1/4','1/2','3/4','Lleno'];
+const HRS=['08:30','10:00','11:30','14:00','15:30'];
+const K='torque-demo-v2';
+const at=(d,hm='10:00')=>{const t=new Date();t.setDate(t.getDate()+d);const [h,m]=hm.split(':');t.setHours(+h,+m,0,0);return t.getTime()};
+const it=(d,t,p,ok=null)=>({d,t,p,ok});
+function seed(){return{n:1047,last:'TT-1042',on:{mec:true,pin:true,det:true},brand:{name:'Taller Torque',logo:'',acc:'plata'},mecs:['Carlos','Javier','Nico'],avis:[],jobs:[
+ {id:'TT-1030',cliente:'Laura Sosa',tel:'351 418 2230',auto:'Chevrolet Onix',patente:'AD 455 FR',km:40100,serv:'mec',sint:['Service de aceite y filtros'],nota:'',turno:at(-196,'10:00'),est:5,mec:'Nico',items:[it('Service de aceite y filtros','mo',35000,true),it('Aceite sintético 5W30 (4 L)','rep',48000,true)],ing:{km:40100,comb:'1/2',dan:[]},diag:'',h:[]},
+ {id:'TT-1033',cliente:'Pablo Ruiz',tel:'351 602 7781',auto:'Volkswagen Amarok',patente:'AB 219 QS',km:88300,serv:'mec',sint:['Service de aceite y filtros'],nota:'',turno:at(-171,'08:30'),est:5,mec:'Carlos',items:[it('Service de aceite y filtros','mo',35000,true),it('Filtro de combustible','rep',22000,true)],ing:{km:88300,comb:'3/4',dan:[]},diag:'',h:[]},
+ {id:'TT-1038',cliente:'Ramiro Díaz',tel:'351 512 4470',auto:'Fiat Cronos 1.3',patente:'AE 774 TR',km:52300,serv:'mec',sint:['Service de aceite y filtros'],nota:'',turno:at(-122,'08:30'),est:5,mec:'Carlos',items:[it('Aceite sintético 5W30 (4 L)','rep',48000,true),it('Filtro de aceite y de aire','rep',26000,true),it('Mano de obra service','mo',35000,true)],ing:{km:52300,comb:'1/2',dan:[]},diag:'Service de los 50.000 km.',h:[]},
+ {id:'TT-1040',cliente:'Ramiro Díaz',tel:'351 512 4470',auto:'Fiat Cronos 1.3',patente:'AE 774 TR',km:61800,serv:'mec',sint:['Tren delantero o alineación'],nota:'Tira para la derecha.',turno:at(-3,'08:30'),est:4,mec:'Carlos',entrega:at(0),items:[it('Alineación y balanceo','mo',38000,true),it('Bieleta de dirección derecha','rep',42000,true),it('Mano de obra cambio de bieleta','mo',25000,true)],ing:{km:61800,comb:'3/4',dan:['Llantas marcadas']},diag:'Bieleta derecha con juego. Alineación fuera de rango.',h:[]},
+ {id:'TT-1041',cliente:'Martina Gómez',tel:'351 638 2291',auto:'Peugeot 208',patente:'AC 512 KD',km:38400,serv:'pin',pan:{pdd:'Rayón',gdd:'Bollo'},nota:'Me rayaron en el estacionamiento.',turno:at(-2,'10:00'),est:3,mec:'Javier',entrega:at(2),items:[it('Pintura puerta delantera derecha','mo',95000,true),it('Desabollado guardabarros delantero derecho','mo',70000,true),{...it('Pintura y materiales (color 208 gris)','rep',48000,true),rs:'pedido'}],ing:{km:38400,comb:'1/4',dan:['Rayones previos']},diag:'',h:[]},
+ {id:'TT-1042',cliente:'Diego Ferreyra',tel:'351 704 1186',auto:'Toyota Hilux SRV',patente:'AF 309 PL',km:94200,serv:'mec',sint:['Ruido o vibración al frenar'],nota:'Chilla cuando freno en bajada.',turno:at(-1,'11:30'),est:2,mec:'Carlos',entrega:at(1),items:[it('Pastillas de freno delanteras','rep',68000),it('Rectificado de discos delanteros','mo',45000),it('Líquido de frenos DOT 4','rep',15000),it('Mano de obra frenos','mo',40000),it('Cubiertas traseras (par)','rep',420000)],ing:{km:94200,comb:'1/2',dan:[]},diag:'Pastillas al 10%, discos con escalón. Cubiertas traseras al límite, se recomienda cambio.',h:[]},
+ {id:'TT-1044',cliente:'Sofía Herrera',tel:'351 330 7712',auto:'Renault Kwid',patente:'AD 118 MB',km:44100,serv:'mec',sint:['Luz de check encendida','Tironea o pierde fuerza'],nota:'',turno:at(0,'08:30'),est:1,mec:'Nico',items:[],ing:{km:44100,comb:'1/4',dan:[]},diag:'',h:[]},
+ {id:'TT-1043',cliente:'Lucía Bustos',tel:'351 221 9045',auto:'Volkswagen Gol Trend',patente:'OPQ 418',km:121000,serv:'det',pk:['pul','opt'],nota:'',turno:at(1,'10:00'),est:0,items:[it('Pulido y encerado','mo',120000,true),it('Restauración de ópticas','mo',45000,true)],ing:{km:'',comb:'',dan:[]},diag:'',h:[]},
+ {id:'TT-1046',cliente:'Marcos Villalba',tel:'351 777 0412',auto:'Peugeot Partner',patente:'AA 870 JT',km:160000,serv:'mec',cons:true,sint:['No arranca o batería'],nota:'A la mañana le cuesta arrancar, la batería tiene 3 años.',turno:at(0,'07:40'),est:0,items:[],ing:{km:'',comb:'',dan:[]},diag:'',h:[]},
+ {id:'TT-1045',cliente:'Juan Pérez',tel:'351 455 0981',auto:'Ford Ranger XLT',patente:'AG 902 KC',km:15200,serv:'det',pk:['cer','int'],nota:'Es nueva, quiero protegerla.',turno:at(2,'08:30'),est:0,items:[it('Tratamiento cerámico','mo',320000,true),it('Interior a fondo','mo',85000,true)],ing:{km:'',comb:'',dan:[]},diag:'',h:[]}
+]}}
+function fixH(S){for(const j of S.jobs)if(!j.h.length&&!j.cons)j.h=ST.slice(0,j.est+1).map((e,i)=>({e,t:i===0?j.turno-86400000:j.turno+i*3600000*2.4}));return S}
+let S=null;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!S||!Array.isArray(S.jobs)||!S.brand)S=fixH(seed());
+for(const j of S.jobs)if(j.cons&&!j.h.length)j.h=[{e:ST[0],t:j.turno}];
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const PH={};const ph=id=>PH[id]||(PH[id]={ing:[],tra:[]});
+const job=id=>S.jobs.find(j=>j.id===String(id).toUpperCase().replace(/\s+/g,''));
+const tot=(j,f)=>j.items.filter(f||(()=>true)).reduce((a,i)=>a+(+i.p||0),0);
+const okTot=j=>tot(j,i=>i.ok===true);
+const fd=t=>new Date(t).toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'});
+const fdt=t=>fd(t)+', '+new Date(t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+const hm=t=>new Date(t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+const plate=p=>`<span class="plate"><i>REPÚBLICA ARGENTINA</i><span>${esc(p)}</span></span>`;
+const waitParts=j=>j.est>=2&&j.est<=3&&j.items.some(x=>x.t==='rep'&&x.ok===true&&x.rs&&x.rs!=='llego');
+const bn=()=>S.brand.name.trim()||'Mi taller';const slug=()=>bn().toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'')||'taller';
+const whenT=j=>j.cons?'Pidió presupuesto sin turno':'Turno: '+fdt(j.turno);
+const onK=()=>Object.keys(SV).filter(k=>S.on[k]);
+const what=j=>j.serv==='mec'?(j.sint||[]).join(', '):j.serv==='pin'?Object.entries(j.pan||{}).map(([k,v])=>`${PN[k]} (${v.toLowerCase()})`).join(', '):(j.pk||[]).map(k=>PKN[k]?.n).join(', ');
+
+const cmp=$('#cmp'),rg=cmp.querySelector('input');const setX=v=>{cmp.style.setProperty('--x',v+'%');rg.value=v};rg.addEventListener('input',()=>{setX(+rg.value);intro=false});let intro=!reduce;
+let shown=false;function shine(){if(shown)return;shown=true;if(!intro){setX(50);return}setX(96);setTimeout(()=>{const t0=performance.now();const f=t=>{if(!intro)return;const k=Math.min(1,(t-t0)/1800),e=1-Math.pow(1-k,3);setX(96-46*e);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)},1300)}
+
+function applyBrand(){
+  const b=S.brand,a=ACC[b.acc]||ACC.plata;
+  document.documentElement.style.setProperty('--metal',a[1]);document.documentElement.style.setProperty('--btnInk',a[2]);
+  document.title=bn();$('#hname').textContent=bn().toUpperCase();$('#lname').textContent=bn().toUpperCase();$('#fname').textContent=bn();
+  $('#lmark').innerHTML=b.logo?`<img src="${b.logo}" alt="">`:'<svg viewBox="0 0 30 30" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#9aa4ae"/></linearGradient></defs><circle cx="15" cy="15" r="13.5" fill="none" stroke="url(#lg)" stroke-width="2"/><path d="M8 11h14M15 11v11" stroke="url(#lg)" stroke-width="2.6" stroke-linecap="round"/></svg>';
+  $('#hlogo').innerHTML=b.logo?`<img src="${b.logo}" alt="Logo de ${esc(bn())}">`:''}
+function renderHome(){
+  const ks=onK();
+  $('#tagline').textContent=ks.length===3?'Mecánica, chapa y pintura y detailing en un solo lugar. Sacás turno online y seguís tu auto desde el celular.':`${ks.map(k=>SV[k]).join(' y ')}. Sacás turno online y seguís tu auto desde el celular.`;
+  const list={mec:SINT.slice(0,4).map(s=>[s,'Consultar']),pin:DMK.map(d=>[d,'desde '+money(DM[d].p)]),det:PK.map(p=>[p.n,money(p.p)])};
+  $('#svc').innerHTML=ks.map(k=>`<article class="sv">${ICO[k]}<h3>${SV[k]}</h3><p class="mute">${SVD[k]}</p><ul>${list[k].map(([a,b])=>`<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join('')}</ul></article>`).join('');
+  shine()}
+
+/* mapa del auto */
+function car(pan,inter){
+  let s=`<svg viewBox="0 0 240 440" class="car${inter?' inter':''}" role="img" aria-label="Auto visto desde arriba">`;
+  for(const [x,y] of [[18,80],[212,80],[18,350],[212,350]])s+=`<rect x="${x}" y="${y}" width="10" height="50" rx="4" fill="#05070a"/>`;
+  s+=`<rect x="24" y="12" width="192" height="418" rx="62" style="fill:#12161b" stroke="#4a5562"/><rect x="68" y="142" width="104" height="44" rx="12" fill="#1b2328"/><rect x="70" y="314" width="100" height="34" rx="10" fill="#1b2328"/>`;
+  for(const [k] of P){const [x,y,w,h,r]=SH[k],v=pan[k];
+    s+=`<g class="pn" data-p="${k}"${inter?` tabindex="0" role="button" aria-label="${PN[k]}${v?', '+v:''}"`:''}><title>${PN[k]}${v?': '+v:''}</title><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${v?DM[v].c:'var(--card)'}"/></g>`}
+  return s+'</svg>'}
+const legend=`<div class="leg">${DMK.map(d=>`<span><i style="background:${DM[d].c}"></i>${d}</span>`).join('')}<p class="mute small">Tocá una parte para marcarla. Cada toque cambia el tipo de daño.</p></div>`;
+
+/* turno */
+let B=null;const freshB=()=>({modo:'turno',serv:onK()[0],sint:[],pan:{},pk:[],dia:null,hora:null,fotos:[],sent:null,fn:'',ft:'',fa:'',fp:'',fk:'',nota:''});
+function days(){const r=[];let d=0;while(r.length<8){d++;const t=new Date();t.setDate(t.getDate()+d);if(t.getDay()%6)r.push(d)}return r}
+function taken(d,h){return S.jobs.some(j=>j.est<5&&!j.cons&&Math.abs(j.turno-at(d,h))<60000)||((d*7+HRS.indexOf(h)*3)%5===0)}
+function estB(){if(B.serv==='pin'){const v=Object.values(B.pan).reduce((a,d)=>a+DM[d].p,0);return v?[`${money(v*.85)} a ${money(v*1.2)}`,'Estimado orientativo. Lo confirmamos al ver el auto.']:null}
+  if(B.serv==='det'){const v=B.pk.reduce((a,k)=>a+PKN[k].p,0);return v?[money(v),'Precio final del detailing elegido.']:null}
+  return ['Diagnóstico sin cargo','Te mandamos el presupuesto detallado después de revisarlo.']}
+function renderBk(){
+  if(!B||!S.on[B.serv]){const keep=B?.sent;B=freshB();if(keep)B.sent=keep}
+  const el=$('#bk');
+  if(B.sent){el.innerHTML=`<div class="box conf" style="margin-top:24px"><p class="mute">${job(B.sent)?.cons?'Recibimos tu pedido de presupuesto. Tu código es':'Tu turno quedó reservado. Tu código es'}</p><div class="code">${esc(B.sent)}</div><p class="mute" style="max-width:30em;margin:0 auto 22px">${job(B.sent)?.cons?'Te respondemos por WhatsApp con el presupuesto. Con este código lo ves y lo aprobás desde el celular.':'Te mandamos la confirmación por WhatsApp. Con este código seguís tu auto desde que entra hasta que lo retirás.'}</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><a class="btn" href="#seguimiento">Ver mi seguimiento</a><button class="btn gh" type="button" data-a="new">Hacer otro pedido</button></div></div>`;return}
+  const ks=onK(),e=estB();
+  let det='';
+  const fotosUp=`<label class="drop" style="margin-top:14px"><input id="ff" type="file" accept="image/*" multiple>${B.serv==='pin'?'Subir fotos del daño':'Subir fotos o un video corto (opcional)'}</label><div class="thumbs">${B.fotos.map(u=>`<img src="${u}" alt="Foto subida">`).join('')}</div>`;
+  if(B.serv==='mec')det=`<div class="box"><h3>¿Qué le pasa al auto?</h3><div class="seg">${SINT.map(s=>`<button type="button" class="opt${B.sint.includes(s)?' on':''}" data-si="${esc(s)}" aria-pressed="${B.sint.includes(s)}">${s}</button>`).join('')}</div><label style="margin-top:12px">Contanos más si querés<textarea id="nota" rows="2" placeholder="Por ejemplo: hace ruido cuando giro a la derecha">${esc(B.nota)}</textarea></label>${fotosUp}</div>`;
+  if(B.serv==='pin')det=`<div class="box"><h3>¿Dónde está el daño?</h3><div class="carw"><div>${car(B.pan,true)}</div>${legend}</div>${fotosUp}</div>`;
+  if(B.serv==='det')det=`<div class="box"><h3>Elegí el detailing</h3><div class="pk">${PK.map(p=>`<button type="button" class="opt${B.pk.includes(p.k)?' on':''}" data-pk="${p.k}" aria-pressed="${B.pk.includes(p.k)}"><span>${p.n}<small>${p.d}</small></span><span>${money(p.p)}</span></button>`).join('')}</div></div>`;
+  el.innerHTML=`<form id="bf" novalidate><div class="grid2"><div>
+    ${ks.length>1?`<div class="box"><h3>¿Qué servicio necesitás?</h3><div class="big3">${ks.map(k=>`<button type="button" class="opt${B.serv===k?' on':''}" data-sv="${k}" aria-pressed="${B.serv===k}">${SV[k]}</button>`).join('')}</div></div>`:''}
+    ${det}
+    <div class="box"><h3>Tus datos y el auto</h3><div class="fields">
+      <label>Nombre<input id="fn" autocomplete="name" value="${esc(B.fn)}"></label>
+      <label>WhatsApp<input id="ft" type="tel" inputmode="tel" autocomplete="tel" value="${esc(B.ft)}"></label>
+      <label>Auto<input id="fa" placeholder="Marca y modelo" value="${esc(B.fa)}"></label>
+      <label>Patente<input id="fp" style="text-transform:uppercase" value="${esc(B.fp)}"></label>
+      <label class="full">Kilómetros aproximados<input id="fk" inputmode="numeric" value="${esc(B.fk)}"></label></div></div>
+  </div><div>
+    ${B.serv!=='det'?`<div class="box"><h3>¿Cómo querés seguir?</h3><div class="big3"><button type="button" class="opt${B.modo==='turno'?' on':''}" data-m="turno" aria-pressed="${B.modo==='turno'}">Sacar turno<small>Llevás el auto y lo revisamos</small></button><button type="button" class="opt${B.modo==='pres'?' on':''}" data-m="pres" aria-pressed="${B.modo==='pres'}">Solo presupuesto<small>Te respondemos por WhatsApp, sin compromiso</small></button></div></div>`:''}
+    ${B.modo==='pres'&&B.serv!=='det'?'':`<div class="box"><h3>Elegí el día</h3><div class="days">${days().map(d=>{const t=new Date(at(d));return `<button type="button" class="opt${B.dia===d?' on':''}" data-d="${d}">${t.toLocaleDateString('es-AR',{weekday:'short'})}<small>${t.getDate()}/${t.getMonth()+1}</small></button>`}).join('')}</div>
+      ${B.dia?`<div class="hours">${HRS.map(h=>{const x=taken(B.dia,h);return `<button type="button" class="opt${B.hora===h?' on':''}" data-h="${h}"${x?' disabled aria-label="'+h+' ocupado"':''}>${h}</button>`}).join('')}</div>`:'<p class="mute small" style="margin-top:10px">Después elegís el horario.</p>'}</div>`}
+    <div class="box"><p class="mute small">${SV[B.serv]}</p><div class="est">${e?e[0]:'Elegí qué hacer'}</div><p class="mute small">${e?e[1]:'El precio aparece a medida que elegís.'}</p>
+      ${B.dia&&B.hora?`<p style="margin-top:10px;font-weight:600">Turno: ${fd(at(B.dia,B.hora))} a las ${B.hora}</p>`:''}
+      <p class="err" id="ferr"></p><button class="btn bigb" type="submit">${pres()?'Pedir presupuesto':'Confirmar turno'}</button></div>
+  </div></div></form>`}
+const pres=()=>B.modo==='pres'&&B.serv!=='det';
+function keepB(){for(const k of ['fn','ft','fa','fp','fk','nota']){const i=$('#'+k);if(i)B[k]=i.value}}
+$('#bk').addEventListener('click',e=>{
+  const t=e.target.closest('[data-a],[data-sv],[data-si],[data-p],[data-pk],[data-d],[data-h],[data-m]');if(!t||t.disabled)return;
+  if(t.dataset.a==='new'){B=freshB();renderBk();return}
+  keepB();const d=t.dataset;
+  if(d.sv)B.serv=d.sv;
+  if(d.si)B.sint=B.sint.includes(d.si)?B.sint.filter(x=>x!==d.si):[...B.sint,d.si];
+  if(d.pk)B.pk=B.pk.includes(d.pk)?B.pk.filter(x=>x!==d.pk):[...B.pk,d.pk];
+  if(d.p){const c=B.pan[d.p],n=c?DMK.indexOf(c)+1:0;if(n>=DMK.length)delete B.pan[d.p];else B.pan[d.p]=DMK[n]}
+  if(d.d){B.dia=+d.d;B.hora=null}
+  if(d.h)B.hora=d.h;
+  if(d.m)B.modo=d.m;
+  renderBk();if(d.p)$(`#bk [data-p="${d.p}"]`)?.focus()});
+$('#bk').addEventListener('keydown',e=>{const t=e.target.closest('[data-p]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+$('#bk').addEventListener('change',e=>{if(e.target.id==='ff'){keepB();for(const f of e.target.files)B.fotos.push(URL.createObjectURL(f));renderBk()}});
+$('#bk').addEventListener('submit',e=>{e.preventDefault();keepB();
+  const m=[];if(!B.fn.trim())m.push('tu nombre');if(!B.ft.trim())m.push('tu WhatsApp');if(!B.fa.trim())m.push('el auto');
+  if(B.serv==='mec'&&!B.sint.length)m.push('qué le pasa al auto');if(B.serv==='pin'&&!Object.keys(B.pan).length&&!B.fotos.length)m.push('dónde está el daño');if(B.serv==='det'&&!B.pk.length)m.push('el detailing');
+  if(!pres()&&!B.hora)m.push('el día y el horario');
+  if(m.length){$('#ferr').textContent='Falta: '+m.join(', ')+'.';return}
+  const id='TT-'+(S.n++),cons=pres(),tt=cons?Date.now():at(B.dia,B.hora);
+  const j={id,cliente:B.fn.trim(),tel:B.ft.trim(),auto:B.fa.trim(),patente:(B.fp||'Sin patente').toUpperCase().trim(),km:B.fk,serv:B.serv,nota:B.nota||'',turno:tt,cons,est:0,items:[],ing:{km:'',comb:'',dan:[]},diag:'',h:[{e:ST[0],t:Date.now()}]};
+  if(B.serv==='mec')j.sint=B.sint.slice();if(B.serv==='pin')j.pan={...B.pan};
+  if(B.serv==='det'){j.pk=B.pk.slice();j.items=B.pk.map(k=>it(PKN[k].n,'mo',PKN[k].p,true))}
+  S.jobs.push(j);ph(id).ing=B.fotos.slice();S.last=id;save();B.sent=id;renderBk();scrollTo(0,0)});
+
+/* panel */
+let tab='tablero',flt='todos',fm='todos',q='';
+function renderShop(){
+  $$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  const el=$('#shop'),ks=onK();
+  if(tab==='config'){const br=S.brand;el.innerHTML=`<div class="cfg">
+    <div class="box"><h3>Marca del taller</h3><p class="mute small" style="margin:-6px 0 14px">El nombre, el logo y el color se aplican en toda la web, los mensajes y el seguimiento.</p>
+      <div class="fields"><label class="full">Nombre del taller<input id="bname" value="${esc(br.name)}" maxlength="40"></label></div>
+      <div style="display:flex;gap:14px;align-items:center;margin-top:14px;flex-wrap:wrap"><div class="lprev">${br.logo?`<img src="${br.logo}" alt="Logo actual">`:'<span class="mute small">Sin logo</span>'}</div><label class="drop" style="flex:1;min-width:200px"><input id="blogo" type="file" accept="image/*">${br.logo?'Cambiar logo':'Subir logo'}</label>${br.logo?'<button class="btn gh" type="button" data-a="nologo">Quitar</button>':''}</div>
+      <p class="mute small" style="margin:16px 0 8px">Color de los botones</p><div class="seg">${Object.entries(ACC).map(([k,v])=>`<button type="button" class="opt acc${br.acc===k?' on':''}" data-acc="${k}" aria-pressed="${br.acc===k}"><i style="background:${v[1]}"></i>${v[0]}</button>`).join('')}</div></div>
+    <div class="box"><h3>Servicios</h3><p class="mute small" style="margin:-6px 0 14px">Prendé solo lo que hace este taller. La web, los turnos y el panel se adaptan solos.</p><div style="display:grid;gap:10px">${Object.keys(SV).map(k=>`<div class="sw"><div><h3>${SV[k]}</h3><p>${SVD[k]}</p></div><button type="button" class="tg" role="switch" aria-checked="${!!S.on[k]}" aria-label="${SV[k]}" data-sw="${k}"></button></div>`).join('')}</div><p class="err" id="cerr"></p></div>
+    <div class="box"><h3>Mecánicos</h3><p class="mute small" style="margin:-6px 0 14px">Para asignar cada auto a quien lo trabaja.</p><div class="seg">${S.mecs.map((m,i)=>`<span class="opt" style="display:inline-flex;align-items:center;gap:6px">${esc(m)}<button type="button" class="del" data-rmmec="${i}" aria-label="Quitar a ${esc(m)}">×</button></span>`).join('')}</div><div style="display:flex;gap:8px;margin-top:12px;max-width:420px"><input id="nmec" placeholder="Nombre" aria-label="Nombre del mecánico"><button class="btn gh" type="button" data-a="addmec">Agregar</button></div></div>
+  </div>`;return}
+  if(tab==='avisos'){
+    const last={};for(const j of S.jobs)if(j.serv==='mec'&&j.est===5&&S.on.mec&&(!last[j.patente]||last[j.patente].turno<j.turno))last[j.patente]=j;
+    const act=new Set(S.jobs.filter(j=>j.est<5).map(j=>j.patente));
+    const list=Object.values(last).filter(j=>!act.has(j.patente)).map(j=>({j,d:Math.floor((Date.now()-j.turno)/86400000)})).filter(x=>x.d>=150).sort((a,b)=>b.d-a.d);
+    el.innerHTML=`<p class="mute" style="margin-bottom:16px">Clientes que ya deberían volver para el service (más de 5 meses desde la última visita). Un mensaje a tiempo es un turno más.</p>${list.length?list.map(({j,d})=>{const done=S.avis.includes(j.id);return `<div class="slot" style="cursor:default;grid-template-columns:auto minmax(0,1fr) auto">${plate(j.patente)}<span><strong>${esc(j.cliente)}</strong>, ${esc(j.auto)}<br><span class="mute small">Último service: ${fd(j.turno)} (hace ${Math.round(d/30)} meses, ${Number(j.ing.km||j.km).toLocaleString('es-AR')} km)</span></span>${done?'<span class="tag g">Avisado</span>':`<button class="btn gh" type="button" data-av="${esc(j.id)}">Copiar mensaje</button>`}</div>`}).join(''):'<p class="empty">No hay clientes para avisar por ahora.</p>'}<p class="small mute" id="avcp" style="margin-top:8px"></p>`;return}
+  const qq=q.trim().toLowerCase().replace(/\s+/g,'');
+  const vis=S.jobs.filter(j=>S.on[j.serv]&&(flt==='todos'||j.serv===flt)&&(fm==='todos'||j.mec===fm)&&(!qq||(j.patente+j.cliente+j.auto+j.id).toLowerCase().replace(/\s+/g,'').includes(qq)));
+  const filt=`<div class="filt"><input id="q" type="search" placeholder="Buscar patente, cliente o auto" value="${esc(q)}" aria-label="Buscar" style="max-width:320px">${ks.length>1?`<button type="button" class="opt${flt==='todos'?' on':''}" data-f="todos">Todos</button>${ks.map(k=>`<button type="button" class="opt${flt===k?' on':''}" data-f="${k}">${SV[k]}</button>`).join('')}`:''}<select id="fm" aria-label="Mecánico" style="width:auto"><option value="todos">Todos los mecánicos</option>${S.mecs.map(m=>`<option${fm===m?' selected':''}>${esc(m)}</option>`).join('')}</select></div>`;
+  if(tab==='agenda'){
+    const up=vis.filter(j=>j.est===0&&!j.cons).sort((a,b)=>a.turno-b.turno),g={};
+    for(const j of up){const k=fd(j.turno);(g[k]=g[k]||[]).push(j)}
+    el.innerHTML=filt+`<div class="ag">${Object.keys(g).length?Object.entries(g).map(([d,js])=>`<section><h3>${d}</h3>${js.map(j=>`<button type="button" class="slot" data-j="${esc(j.id)}"><b>${hm(j.turno)}</b><span><strong>${esc(j.auto)}</strong> ${plate(j.patente)}<br><span class="mute small">${esc(j.cliente)}: ${esc(what(j))}</span></span><span class="tag${j.serv==='det'?' o':''}">${SV[j.serv]}</span></button>`).join('')}</section>`).join(''):'<p class="empty">No hay turnos próximos. Cuando un cliente saque turno, aparece acá.</p>'}</div>`;return}
+  const inT=vis.filter(j=>j.est>=1&&j.est<=4).length,wait=vis.filter(j=>j.est===2&&j.items.some(i=>i.ok===null)).length,today=vis.filter(j=>j.est===0&&new Date(j.turno).toDateString()===new Date().toDateString()).length+vis.filter(j=>j.est===0&&j.turno<at(1,'00:00')&&j.turno>at(0,'00:00')).length*0,mon=vis.filter(j=>j.est>=2&&j.est<5).reduce((a,j)=>a+okTot(j),0);
+  el.innerHTML=`<div class="sum"><div><b>${inT}</b><span>Autos en el taller</span></div><div><b>${vis.filter(j=>j.est===0).length}</b><span>Turnos y consultas nuevas</span></div><div><b>${wait}</b><span>Presupuestos esperando respuesta</span></div><div><b>${money(mon)}</b><span>Trabajos aprobados en curso</span></div></div>${filt}
+  <div class="kb">${ST.map((s,i)=>{const js=vis.filter(j=>j.est===i).sort((a,b)=>a.turno-b.turno);return `<section class="col"><h3>${s}<span>${js.length}</span></h3>${js.map(j=>{const pend=j.items.filter(x=>x.ok===null).length;return `<button class="card" type="button" data-j="${esc(j.id)}">${plate(j.patente)}<div class="t">${esc(j.auto)}</div><div class="m">${esc(j.cliente)}${i===0?', '+(j.cons?'pide presupuesto':fdt(j.turno)):''}${j.mec?`<br>Mecánico: ${esc(j.mec)}`:''}</div><div class="f"><span class="tag${j.serv==='det'?' o':''}">${SV[j.serv]}</span>${waitParts(j)?'<span class="tag w">Esperando repuestos</span>':i===2?`<span class="tag ${pend?'w':'g'}">${pend?'Esperando cliente':'Respondido'}</span>`:j.cons&&i===0?'<span class="tag w">Sin turno</span>':j.items.length?`<span>${money(okTot(j)||tot(j))}</span>`:''}</div></button>`}).join('')||'<p class="empty">Sin autos en esta etapa</p>'}</section>`}).join('')}</div>`;void today}
+$('#shop').addEventListener('input',e=>{const t=e.target;
+  if(t.id==='q'){q=t.value;const pos=t.selectionStart;renderShop();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)}
+  if(t.id==='bname'){S.brand.name=t.value;save();applyBrand()}});
+$('#shop').addEventListener('change',e=>{const t=e.target;
+  if(t.id==='fm'){fm=t.value;renderShop()}
+  if(t.id==='blogo'&&t.files[0]){const f=t.files[0];const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,240/Math.max(img.width,img.height));c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);S.brand.logo=c.toDataURL('image/png');save();applyBrand();renderShop();URL.revokeObjectURL(img.src)};img.src=URL.createObjectURL(f)}});
+$('#shop').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='nmec'){e.preventDefault();$('#shop [data-a="addmec"]').click()}});
+$('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){tab=b.dataset.t;renderShop()}});
+$('#shop').addEventListener('click',e=>{
+  const c=e.target.closest('[data-j],[data-f],[data-sw],[data-acc],[data-a],[data-rmmec],[data-av]');if(!c)return;
+  if(c.dataset.acc){S.brand.acc=c.dataset.acc;save();applyBrand();renderShop();return}
+  if(c.dataset.a==='nologo'){S.brand.logo='';save();applyBrand();renderShop();return}
+  if(c.dataset.a==='addmec'){const v=$('#nmec').value.trim();if(v&&!S.mecs.includes(v)){S.mecs.push(v);save();renderShop()}return}
+  if(c.dataset.rmmec){const m=S.mecs[+c.dataset.rmmec];S.mecs.splice(+c.dataset.rmmec,1);if(fm===m)fm='todos';save();renderShop();return}
+  if(c.dataset.av){const j=job(c.dataset.av),n=j.cliente.split(' ')[0],tx=`¡Hola ${n}! ¿Cómo andás? Te escribimos de ${bn()}: ya pasaron unos meses desde el último service de tu ${j.auto}. Si querés, sacás turno acá: ${slug()}.alephia.dev/turno`;const pr=navigator.clipboard?.writeText(tx);S.avis.push(j.id);save();renderShop();$('#avcp').textContent=pr?'Mensaje copiado. Pegalo en el WhatsApp del cliente.':tx;pr?.catch(()=>{$('#avcp').textContent=tx});return}
+  if(c.dataset.j)return openSheet(c.dataset.j);
+  if(c.dataset.f){flt=c.dataset.f;renderShop();return}
+  if(c.dataset.sw){const k=c.dataset.sw;if(S.on[k]&&onK().length===1){$('#cerr').textContent='Tiene que quedar al menos un servicio prendido.';return}S.on[k]=!S.on[k];if(!S.on[flt])flt='todos';save();renderShop();renderHome()}});
+$('#reset').addEventListener('click',()=>{S=fixH(seed());for(const j of S.jobs)if(j.cons&&!j.h.length)j.h=[{e:ST[0],t:j.turno}];save();B=null;flt='todos';fm='todos';q='';applyBrand();renderShop();renderHome()});
+
+/* orden de trabajo */
+let cur=null,lastF=null,qmsg='';
+const link=j=>`${slug()}.alephia.dev/s/${j.id}`;
+function msg(j){const n=j.cliente.split(' ')[0],a=j.auto;return [
+ j.cons?`¡Hola ${n}! Recibimos tu consulta por tu ${a}. Te pasamos el presupuesto y, si querés, coordinamos un turno. Seguilo acá: ${link(j)}`:`¡Hola ${n}! Te confirmamos el turno para tu ${a}: ${fdt(j.turno)}. Podés seguirlo acá: ${link(j)}`,
+ `¡Hola ${n}! Ya recibimos tu ${a}. Lo estamos revisando y te mandamos el presupuesto.`,
+ `¡Hola ${n}! Ya está el presupuesto de tu ${a}. Podés aprobar cada ítem acá: ${link(j)}`,
+ `¡Hola ${n}! Ya estamos trabajando en tu ${a}. Te avisamos cuando esté listo.`,
+ `¡Hola ${n}! Tu ${a} está listo para retirar. Total: ${money(okTot(j))}. Te esperamos de lunes a viernes de 8:30 a 17.`,
+ `¡Gracias ${n} por confiar en ${bn()}! Te avisamos cuando le toque el próximo service.`][j.est]}
+function renderSheet(){
+  const j=job(cur);if(!j)return;const i=j.est,pend=j.items.filter(x=>x.ok===null).length,anyOk=j.items.some(x=>x.ok);
+  const blocked=(i===1&&!j.items.length)||(i===2&&!anyOk);
+  const others=S.jobs.filter(x=>x.patente===j.patente&&x.id!==j.id);
+  const up=(k,l)=>`<label class="drop"><input type="file" accept="image/*" multiple data-up="${k}">${l}</label><div class="thumbs">${ph(j.id)[k].map(u=>`<img src="${u}" alt="">`).join('')}</div>`;
+  const edit=i<=2;
+  $('#sheet').innerHTML=`<div class="sh">${plate(j.patente)}<div><h3>${esc(j.auto)}</h3><p class="mute small">${esc(j.cliente)}, ${esc(j.tel)}</p></div><button class="x" type="button" data-a="close" aria-label="Cerrar">×</button></div>
+  <div class="sb">
+    <div class="states">${ST.map((s,k)=>`<span class="${k<i?'d':k===i?'c':''}">${s}</span>`).join('')}</div>
+    ${i<5?`<button class="btn bigb" type="button" data-a="next"${blocked?' disabled':''}>${NEXT[i]}</button>`:''}
+    ${i===1&&!j.items.length?'<p class="small" style="color:var(--warn)">Cargá al menos un ítem en el presupuesto para enviarlo.</p>':''}
+    ${i===2?`<p class="small" style="color:${anyOk?'var(--ok)':'var(--warn)'}">${pend?`El cliente tiene ${pend} ${pend===1?'ítem':'ítems'} sin responder.`:'El cliente ya respondió todo el presupuesto.'}${anyOk?' Ya podés empezar con lo aprobado.':''}</p>`:''}
+    ${i>0?`<button class="link" type="button" data-a="back" style="background:none;border:0;color:var(--skyT);font:inherit;font-size:14px;text-align:left;cursor:pointer;min-height:40px">Volver a ${ST[i-1]}</button>`:''}
+    <div class="box"><h3>Lo que pidió el cliente</h3><p><span class="tag${j.serv==='det'?' o':''}">${SV[j.serv]}</span> ${esc(what(j))}</p>${j.nota?`<p class="mute small" style="margin-top:8px">«${esc(j.nota)}»</p>`:''}<p class="mute small" style="margin-top:8px">${whenT(j)}</p>${ph(j.id).ing.length&&i===0?`<div class="thumbs">${ph(j.id).ing.map(u=>`<img src="${u}" alt="Foto del cliente">`).join('')}</div>`:''}${j.serv==='pin'?`<div class="carw" style="margin-top:12px"><div>${car(j.pan||{},false)}</div>${legend.replace('<p class="mute small">Tocá una parte para marcarla. Cada toque cambia el tipo de daño.</p>','')}</div>`:''}</div>
+    ${i<5?`<div class="box"><h3>Asignación</h3><div class="fields"><label>Mecánico<select id="smec"><option value="">Sin asignar</option>${S.mecs.map(m=>`<option${j.mec===m?' selected':''}>${esc(m)}</option>`).join('')}</select></label><label>Entrega estimada<input id="sent" type="date" value="${j.entrega?new Date(j.entrega).toLocaleDateString('sv-SE'):''}"></label></div><p class="mute small" style="margin-top:8px">El cliente ve la fecha de entrega en su seguimiento.</p></div>`:''}
+    ${i>=1?`<div class="box"><h3>Registro de ingreso</h3><div class="fields"><label>Kilómetros<input id="ikm" inputmode="numeric" value="${esc(j.ing.km)}"></label><label>Combustible<select id="icb">${['',...COMB].map(c=>`<option${j.ing.comb===c?' selected':''}>${c}</option>`).join('')}</select></label></div>
+      <div class="checks" style="margin-top:10px">${DANOS.map(d=>`<label><input type="checkbox" data-dn="${esc(d)}"${j.ing.dan.includes(d)?' checked':''}>${d}</label>`).join('')}</div><div style="margin-top:10px">${up('ing','Fotos del auto al recibirlo')}</div></div>`:''}
+    ${i>=1&&j.serv!=='det'?`<div class="box"><h3>Diagnóstico</h3><textarea id="dg" rows="3" placeholder="Qué encontraste al revisar el auto">${esc(j.diag)}</textarea></div>`:''}
+    <div class="box"><h3>Presupuesto</h3>
+      ${edit&&CAT[j.serv].length?`<p class="mute small" style="margin:-4px 0 8px">Agregar rápido: tocá un trabajo y se suma abajo</p><div class="quick">${CAT[j.serv].map((c,k)=>`<button type="button" class="opt" data-qa="${k}">${esc(c[0])}<small>${money(c[2])}</small></button>`).join('')}</div>`:''}
+      ${edit?`<div class="add"><input id="nd" placeholder="Por ejemplo: pastillas de freno" aria-label="Descripción"><select id="nt" aria-label="Tipo"><option value="rep">Repuesto</option><option value="mo">Mano de obra</option></select><input id="np" type="number" step="1000" placeholder="Precio" aria-label="Precio"><button class="btn gh" type="button" data-a="add">Agregar</button></div>`:''}
+      <p class="small ok" id="qadd" style="min-height:20px;margin:8px 0 4px;color:var(--ok)">${qmsg?esc(qmsg):''}</p>
+      ${j.items.length?`<table class="lines it">${j.items.map((x,k)=>`<tr><td>${esc(x.d)}<br><span class="mute small">${x.t==='rep'?'Repuesto':'Mano de obra'}</span></td><td class="n">${money(x.p)}<br><span class="st" style="color:${x.ok===true?'var(--ok)':x.ok===false?'var(--bad)':'var(--warn)'}">${x.ok===true?'Aprobado':x.ok===false?'No aprobado':i>=2?'Sin responder':'Borrador'}</span>${x.t==='rep'&&x.ok===true&&i>=2&&i<=3?`<br><button type="button" class="rs ${x.rs||'falta'}" data-rs="${k}" title="Tocá para cambiar">${RS[x.rs||'falta']}</button>`:''}</td><td style="width:40px;text-align:right">${edit?`<button class="del" type="button" data-del="${k}" aria-label="Quitar ${esc(x.d)}">×</button>`:''}</td></tr>`).join('')}<tr class="tot"><td>Total aprobado</td><td class="n">${money(okTot(j))}</td><td></td></tr></table>${tot(j)!==okTot(j)?`<p class="mute small">Total presupuestado: ${money(tot(j))}</p>`:''}`:'<p class="empty">Todavía no hay ítems.</p>'}
+</div>
+    ${i>=3?`<div class="box"><h3>Fotos del trabajo</h3>${up('tra','Subir fotos del trabajo terminado')}<p class="mute small" style="margin-top:8px">El cliente las ve en su seguimiento.</p></div>`:''}
+    <div class="box"><h3>Mensaje para el cliente</h3><div class="msg" id="mg">${esc(msg(j))}</div><div style="display:flex;gap:10px;margin-top:12px;align-items:center;flex-wrap:wrap"><button class="btn gh" type="button" data-a="copy">Copiar mensaje</button><span class="small mute" id="cp"></span></div><p class="mute small" style="margin-top:8px">En el sistema real sale solo por WhatsApp en cada cambio de estado.</p></div>
+    <div class="box"><h3>Historial de este auto</h3>${others.length?`<div class="hist">${others.map(o=>`<div><span>${fd(o.turno)}: ${esc(what(o))}</span><span>${money(okTot(o))}</span></div>`).join('')}</div>`:'<p class="empty">Es la primera vez que viene.</p>'}</div>
+    <button class="btn gh" type="button" data-a="see">Ver lo que ve el cliente</button>
+  </div>`}
+function openSheet(id){cur=id;lastF=document.activeElement;renderSheet();$('#sheet').classList.add('on');$('#sheet').setAttribute('aria-hidden','false');$('#scrim').classList.add('on');document.body.style.overflow='hidden';setTimeout(()=>$('#sheet .x')?.focus(),60)}
+function closeSheet(){$('#sheet').classList.remove('on');$('#sheet').setAttribute('aria-hidden','true');$('#scrim').classList.remove('on');document.body.style.overflow='';cur=null;renderShop();lastF?.focus?.()}
+$('#scrim').addEventListener('click',closeSheet);addEventListener('keydown',e=>{if(e.key==='Escape'&&cur)closeSheet()});
+$('#sheet').addEventListener('click',e=>{
+  const t=e.target.closest('[data-a],[data-del],[data-qa],[data-rs]');if(!t||t.disabled)return;const j=job(cur);if(!j)return;const a=t.dataset.a;
+  if(t.dataset.qa){const c=CAT[j.serv][+t.dataset.qa];j.items.push(it(c[0],c[1],c[2],null));qmsg=`Agregado: ${c[0]} (${money(c[2])})`;save();renderSheet();qmsg='';const rows=$$('#sheet .it tr:not(.tot)');rows[rows.length-1]?.classList.add('nw');return}
+  if(t.dataset.rs){const x=j.items[+t.dataset.rs];x.rs=RSK[(RSK.indexOf(x.rs||'falta')+1)%3];save();renderSheet();return}
+  if(a==='close')return closeSheet();
+  if(a==='next'&&j.est<5){j.est++;j.h.push({e:ST[j.est],t:Date.now()});save();renderSheet();return}
+  if(a==='back'&&j.est>0){j.est--;j.h=j.h.filter(x=>ST.indexOf(x.e)<=j.est);save();renderSheet();return}
+  if(a==='add'){const d=$('#nd').value.trim(),p=+$('#np').value;if(!d||!p){$('#nd').focus();return}j.items.push(it(d,$('#nt').value,p,j.serv==='det'?true:null));save();renderSheet();$('#nd')?.focus();return}
+  if(t.dataset.del){j.items.splice(+t.dataset.del,1);save();renderSheet();return}
+  if(a==='copy'){const p=navigator.clipboard?.writeText(msg(j));if(p)p.then(()=>$('#cp').textContent='Copiado',()=>$('#cp').textContent='Seleccioná el texto y copialo');return}
+  if(a==='see'){S.last=j.id;save();closeSheet();location.hash='seguimiento'}});
+$('#sheet').addEventListener('input',e=>{const j=job(cur);if(!j)return;const t=e.target;
+  if(t.id==='ikm')j.ing.km=t.value;if(t.id==='dg')j.diag=t.value;save()});
+$('#sheet').addEventListener('change',e=>{const j=job(cur);if(!j)return;const t=e.target;
+  if(t.id==='icb'){j.ing.comb=t.value;save()}
+  if(t.id==='smec'){j.mec=t.value;save()}
+  if(t.id==='sent'){j.entrega=t.value?new Date(t.value+'T12:00').getTime():null;save()}
+  if(t.dataset.dn){const d=t.dataset.dn;j.ing.dan=t.checked?[...new Set([...j.ing.dan,d])]:j.ing.dan.filter(x=>x!==d);save()}
+  if(t.dataset.up){for(const f of t.files)ph(j.id)[t.dataset.up].push(URL.createObjectURL(f));renderSheet()}});
+$('#sheet').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='nd'||e.target.id==='np')){e.preventDefault();$('#sheet [data-a="add"]').click()}});
+
+/* seguimiento */
+function renderEx(){$('#ex').innerHTML='<span class="mute small">Autos de ejemplo:</span>'+S.jobs.filter(j=>S.on[j.serv]).sort((a,b)=>a.id<b.id?-1:1).map(j=>`<button class="opt" type="button" data-k="${esc(j.id)}">${esc(j.id)}</button>`).join('')}
+$('#ex').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){$('#code').value=b.dataset.k;showTrack(b.dataset.k)}});
+$('#findF').addEventListener('submit',e=>{e.preventDefault();showTrack($('#code').value)});
+function showTrack(code){
+  const j=job(code),el=$('#trk');
+  if(!j){el.innerHTML=`<div class="box" style="margin-top:24px"><p>No encontramos el código «${esc(code)}». Revisá que esté igual que en el WhatsApp, por ejemplo TT-1042.</p></div>`;return}
+  S.last=j.id;save();const i=j.est,n=j.cliente.split(' ')[0],pend=j.items.filter(x=>x.ok===null).length;
+  const when=s=>{const x=j.h.find(h=>h.e===s);return x?fdt(x.t):''};
+  const tl=ST.map((s,k)=>`<li class="${k<=i?'d':''}${k===i?' c':''}"><i></i><b>${s}</b>${k===0?`<small>${j.cons?'Pediste presupuesto':'Turno: '+fdt(j.turno)}</small>`:k<=i?`<small>${when(s)}</small>`:''}</li>`).join('');
+  let q='';
+  if(i<2&&j.serv!=='det')q=`<p class="mute">${i===0?(j.cons?'Estamos viendo tu consulta. En breve te mandamos el presupuesto por WhatsApp y lo ves acá.':'Cuando recibamos el auto lo revisamos y te mandamos el presupuesto acá.'):'Estamos revisando el auto. En breve vas a ver el presupuesto acá.'}</p>`;
+  else q=`${i===2&&pend?`<p class="small" style="margin-bottom:10px">Elegí qué ítems querés que hagamos. Podés dejar algunos para más adelante.</p>`:''}<table class="lines">${j.items.map((x,k)=>`<tr><td>${esc(x.d)}<br><span class="mute small">${x.t==='rep'?'Repuesto':'Mano de obra'}</span>${i===2?`<div class="ap"><button type="button" class="y${x.ok===true?' on':''}" data-ok="${k}" aria-pressed="${x.ok===true}">Aprobar</button><button type="button" class="n${x.ok===false?' on':''}" data-no="${k}" aria-pressed="${x.ok===false}">Ahora no</button></div>`:x.ok===false?'<br><span class="small" style="color:var(--bad)">No aprobado</span>':''}</td><td class="n">${money(x.p)}</td></tr>`).join('')}<tr class="tot"><td>Total aprobado</td><td class="n">${money(okTot(j))}</td></tr></table>
+    ${i===2&&pend?`<button class="btn bigb" type="button" data-all style="margin-top:12px">Aprobar todo (${money(tot(j))})</button>`:''}${i===2&&!pend?'<p class="small" style="color:var(--ok);margin-top:10px;font-weight:600">Listo, el taller ya ve tu respuesta.</p>':''}`;
+  const fotos=ph(j.id).tra;
+  const next=j.serv==='mec'&&i>=4?`<div class="box nx"><h3>Próximo service</h3><p>Te recomendamos volver ${j.ing.km?`a los ${(Math.ceil((+j.ing.km+10000)/1000)*1000).toLocaleString('es-AR')} km o `:''}en 6 meses, lo que pase primero. Te avisamos por WhatsApp.</p></div>`:'';
+  el.innerHTML=`<div class="trk"><div><div class="box"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">${plate(j.patente)}<div><h3>${esc(j.auto)}</h3><p class="mute small">Hola ${esc(n)}, así va tu auto.</p></div></div>${(j.mec||j.entrega)&&i<5?`<div class="kv">${j.mec?`<div><span>Te atiende</span><b>${esc(j.mec)}</b></div>`:''}${j.entrega&&i<4?`<div><span>Entrega estimada</span><b>${fd(j.entrega)}</b></div>`:''}${waitParts(j)?'<div><span>Estado</span><b>Esperando repuestos</b></div>':''}</div>`:''}<ul class="tl">${tl}</ul></div>${next}</div>
+  <div><div class="box"><h3>${j.serv==='det'?'Tu detailing':'Tu presupuesto'}</h3>${q}</div>
+  ${i>=3?`<div class="box"><h3>Fotos del trabajo</h3>${fotos.length?`<div class="gal">${fotos.map(u=>`<img src="${u}" alt="Foto del trabajo">`).join('')}</div>`:'<p class="empty">El taller va a subir fotos del trabajo terminado.</p>'}</div>`:''}
+  <div class="box"><h3>Qué pediste</h3><p><span class="tag${j.serv==='det'?' o':''}">${SV[j.serv]}</span> ${esc(what(j))}</p></div></div></div>`}
+$('#trk').addEventListener('click',e=>{const j=job(S.last);if(!j)return;const t=e.target.closest('[data-ok],[data-no],[data-all]');if(!t)return;
+  if(t.dataset.ok!==undefined)j.items[+t.dataset.ok].ok=true;
+  if(t.dataset.no!==undefined)j.items[+t.dataset.no].ok=false;
+  if(t.hasAttribute('data-all'))j.items.forEach(x=>{if(x.ok===null)x.ok=true});
+  save();showTrack(j.id)});
+
+/* rutas */
+function go(){
+  const v=location.hash.slice(1)||'inicio',ok=['inicio','turno','taller','seguimiento'].includes(v)?v:'inicio';
+  $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+ok));$$('.nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===ok));
+  if(cur)closeSheet();
+  if(ok==='inicio')renderHome();if(ok==='turno')renderBk();if(ok==='taller')renderShop();
+  if(ok==='seguimiento'){renderEx();$('#code').value=S.last||'';if(S.last&&job(S.last))showTrack(S.last);else $('#trk').innerHTML=''}
+  scrollTo(0,0)}
+applyBrand();addEventListener('hashchange',go);go();
+}
+</script>
+</body>
+</html>
