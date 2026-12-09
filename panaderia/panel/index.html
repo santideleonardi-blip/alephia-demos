@@ -383,6 +383,7 @@ $('#s-list').innerHTML=D.sucursales.map(s=>{const ml=base+'#mostrador/'+D.negoci
    <div style="display:grid;gap:8px"><b>Clave del mostrador</b><span class="soft">${s.tiene_clave?'Tiene clave. Si la cambiás, se cierran los mostradores abiertos.':'Todavía no tiene clave.'}</span>
     <div class="row"><input data-pin type="password" inputmode="numeric" maxlength="6" placeholder="4 a 6 números" style="width:150px" autocomplete="new-password" aria-label="Nueva clave de ${esc(s.nombre)}"><button class="pri" data-setpin>Cambiar clave</button></div></div>
   </div>
+  ${infoForm(s)}
   <div style="margin-top:14px"><div class="row" style="justify-content:space-between"><b>QR de las mesas (${s.mesas.length})</b><button class="but" data-print>Imprimir carteles</button></div>
    <div class="qrs" style="margin-top:8px">${s.mesas.map(m=>`<a href="${esc(base+'#m-'+m.token)}" target="_blank" rel="noopener">Mesa ${m.n}</a>`).join('')}</div>
    <div class="row" style="margin-top:12px"><b>Renovar QR</b><span class="soft" style="font-size:14px">Si alguien se llevó o fotografió un cartel: el QR viejo deja de andar y tenés que imprimir el nuevo.</span></div>
@@ -392,14 +393,39 @@ $('#s-list').addEventListener('click',async e=>{const c=e.target.closest('[data-
  const card=e.target.closest('[data-s]');if(!card)return;const s=D.sucursales.find(x=>x.id===card.dataset.s);
  if(e.target.closest('[data-setpin]')){const i=card.querySelector('[data-pin]'),pin=i.value.trim();if(!/^\d{4,6}$/.test(pin)){toast('La clave tiene que tener de 4 a 6 números');return}
   try{await rpc('pan_set_clave',{p_sucursal:s.id,p_pin:pin});i.value='';toast('Clave de '+s.nombre+' cambiada');await loadNeg()}catch(er){toast(er.message)}return}
+ if(e.target.closest('[data-saveinfo]')){const g=k=>card.querySelector(`[data-i="${k}"]`);const info={};
+  ['wifi_red','wifi_clave','direccion','horarios','whatsapp','instagram','resenas'].forEach(k=>info[k]=g(k).value);info.mostrar_wifi=g('mostrar_wifi').checked;info.mostrar_info=g('mostrar_info').checked;
+  try{await rpc('pan_info_guardar',{p_sucursal:s.id,p_info:info});toast('Info de '+s.nombre+' guardada. Ya se ve en la carta.');await loadNeg()}catch(er){toast(er.message)}return}
  if(e.target.closest('[data-print]'))printQR(s);
  const q1=e.target.closest('[data-qr1]'),qa=e.target.closest('[data-qrall]');if(q1||qa){const k=s.id+(qa?':all':':1');const num=qa?null:+card.querySelector('[data-qrm]').value;
   if(QRX!==k){QRX=k;const sel=card.querySelector('[data-qrm]').value;renderSuc();const c2=document.querySelector(`[data-s="${CSS.escape(s.id)}"] [data-qrm]`);if(c2)c2.value=sel;return}QRX=null;
   try{const n=await rpc('pan_mesa_renovar',{p_negocio:neg.id,p_sucursal:s.id,p_numero:num});toast(n===1?'QR de la mesa '+num+' renovado: imprimí el cartel nuevo':n+' QR renovados: imprimí los carteles nuevos');await loadNeg()}catch(er){toast(er.message)}}});
 let QRX=null;
+/* Info del local y wifi (lo que ve el cliente en la carta) */
+function infoForm(s){const I=s.info||{},v=k=>esc(I[k]||''),wa=I.whatsapp?I.whatsapp.replace(/^549(\d{3})(\d{3})(\d{4})$/,'$1 $2-$3'):'';
+ const f=(k,t,ph,max,val,extra='')=>`<label style="display:grid;gap:4px"><span>${t}</span><input data-i="${k}" maxlength="${max}" placeholder="${ph}" value="${val}" ${extra}></label>`;
+ return `<details style="margin-top:14px" ${s.info&&(s.info.mostrar_wifi||s.info.mostrar_info)?'':'open'}><summary style="cursor:pointer;font-weight:800">Info del local y wifi <span class="soft" style="font-weight:400">· lo que ve el cliente en la carta</span></summary>
+  <div class="grid" style="margin-top:10px">
+   <div style="display:grid;gap:8px;align-content:start">
+    <label class="row" style="gap:8px"><input type="checkbox" data-i="mostrar_wifi" ${I.mostrar_wifi?'checked':''} style="width:auto"><b>Mostrar el wifi en la carta</b></label>
+    ${f('wifi_red','Nombre de la red','Ej.: LaHornada-Clientes',32,v('wifi_red'))}
+    ${f('wifi_clave','Clave del wifi','Vacía si la red es abierta',63,v('wifi_clave'),'autocomplete="off"')}
+    <span class="soft" style="font-size:14px">El cliente la copia con un toque o conecta otro celu con un QR.</span>
+   </div>
+   <div style="display:grid;gap:8px;align-content:start">
+    <label class="row" style="gap:8px"><input type="checkbox" data-i="mostrar_info" ${I.mostrar_info?'checked':''} style="width:auto"><b>Mostrar la info del local</b></label>
+    ${f('direccion','Dirección','Ej.: Av. Colón 450, Córdoba',120,v('direccion'))}
+    ${f('horarios','Horarios','Ej.: Lunes a sábado de 7 a 21 h',160,v('horarios'))}
+    ${f('whatsapp','WhatsApp','Ej.: 351 555-1234',20,esc(wa),'inputmode="tel"')}
+    ${f('instagram','Instagram','Usuario, sin @',60,v('instagram'))}
+    ${f('resenas','Link para dejar reseñas en Google (opcional)','https://g.page/r/…',320,v('resenas'),'inputmode="url"')}
+   </div>
+  </div>
+  <div class="row" style="margin-top:10px"><button class="pri" data-saveinfo>Guardar info de ${esc(s.nombre)}</button></div>
+ </details>`}
 function qrSvg(t){const q=qrcode(0,'M');q.addData(t);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true})}
-function printQR(s){const w=window.open('','_blank');if(!w){toast('Permití las ventanas emergentes para imprimir');return}
- const cards=s.mesas.map(m=>`<div class="c"><div class="b">${esc(D.negocio.nombre)}</div><div class="q">${qrSvg(base+'#m-'+m.token)}</div><div class="m">Mesa ${m.n}</div><div class="h">Escaneá, mirá la carta y pedí desde tu celu</div></div>`).join('');
+function printQR(s){const I=s.info||{},wl=I.mostrar_wifi&&I.wifi_red?`<div class="h">Wifi: <b>${esc(I.wifi_red)}</b></div>`:'';const w=window.open('','_blank');if(!w){toast('Permití las ventanas emergentes para imprimir');return}
+ const cards=s.mesas.map(m=>`<div class="c"><div class="b">${esc(D.negocio.nombre)}</div><div class="q">${qrSvg(base+'#m-'+m.token)}</div><div class="m">Mesa ${m.n}</div><div class="h">Escaneá, mirá la carta y pedí desde tu celu</div>${wl}</div>`).join('');
  w.document.write(`<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>Carteles QR · ${esc(s.nombre)}</title><style>body{margin:0;font-family:Nunito,system-ui,sans-serif;color:#2a1a0e}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm;padding:10mm}.c{border:2px solid #6b3a17;border-radius:6mm;padding:6mm;text-align:center;break-inside:avoid}.b{font-weight:900;font-size:16pt}.q{width:42mm;margin:4mm auto}.q svg{width:100%;height:auto;display:block}.m{font-weight:900;font-size:22pt}.h{font-size:10pt;color:#7a6656}@media print{.g{padding:0}}</style><div class="g">${cards}</div></html>`);w.document.close();w.focus();setTimeout(()=>{try{w.print()}catch(e){}},500)}
 
 $('#lg-form').addEventListener('submit',async e=>{e.preventDefault();msg('#lf-msg','');

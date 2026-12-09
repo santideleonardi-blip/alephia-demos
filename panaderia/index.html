@@ -200,6 +200,7 @@ h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
 textarea,select{font:inherit;font-size:16px;width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:var(--ink)}
 .big{background:var(--red);color:#fff;font-weight:900;min-height:54px;font-size:17px}
 .ghost{background:transparent;border:1px solid var(--line);font-weight:700}
+a.ghost{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;color:inherit;text-decoration:none;text-align:center}
 .steps{display:grid;gap:0;margin:8px 0}
 .st{display:flex;gap:12px;align-items:center;padding:10px 0;color:var(--soft);font-weight:700}
 .st i{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);flex:none}
@@ -1393,7 +1394,8 @@ let ME=null;try{ME=localStorage.getItem(KEY+'-me')}catch(e){}
 const setMe=ph=>{ME=ph;try{ph?localStorage.setItem(KEY+'-me',ph):localStorage.removeItem(KEY+'-me')}catch(e){}};
 const myCard=()=>ME&&((S.club||{}).cards||{})[ME];
 function qrSvg(text,cell=4){try{const q=qrcode(0,'M');q.addData(unescape(encodeURIComponent(text)));q.make();const n=q.getModuleCount();let d='';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c},${r}h1v1h-1z`;return `<svg viewBox="-2 -2 ${n+4} ${n+4}" role="img" aria-label="Código QR" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${n+4}" height="${n+4}" fill="#fff"/><path d="${d}" fill="#2a1a0e"/></svg>`}catch(e){return ''}}
-const wifiStr=l=>`WIFI:T:WPA;S:${l.net.replace(/([\;,:"])/g,'\\$1')};P:${l.pass.replace(/([\;,:"])/g,'\\$1')};;`;
+const wifiEsc=t=>String(t||'').replace(/([\\;,:"])/g,'\\$1');
+const wifiStr=l=>l.pass?`WIFI:T:WPA;S:${wifiEsc(l.net)};P:${wifiEsc(l.pass)};;`:`WIFI:T:nopass;S:${wifiEsc(l.net)};;`;
 const mesaUrl=(suc,n)=>location.origin+location.pathname+'#mesa-'+suc+'-'+n;
 
 function seedClub(){const now=Date.now(),D=864e5,N=6,td=new Date();
@@ -1418,7 +1420,7 @@ let ifMode='info',ifMsg='',sugSent=false,bdOpen=false;
 let ifPrev=null,delAsk=false,DRAFT={};
 function openInfo(m){if(m==='priv'&&!$('#infosheet').hidden)ifPrev=ifMode;else ifPrev=null;ifMode=m;ifMsg='';delAsk=false;if(m!=='priv')sugSent=false;$('#infosheet').hidden=false;renderInfo();$('#infosheet').scrollTop=0}
 function renderInfo(){const B=$('#if-body'),l=loc(),N=clubN();if(B.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select'))return;if(B.querySelector('#clf')){DRAFT={};B.querySelectorAll('#clf input,#clf select').forEach(i=>DRAFT[i.id]=i.type==='checkbox'?i.checked:i.value)}let h='';
- if(ifMode==='wifi'){h=`<h2>Wifi gratis</h2><div class="ifc"><div class="wfr"><span>Red</span><b>${esc(l.net)}</b><span>Clave</span><b>${esc(l.pass)}</b></div><button class="big" data-copyw>Copiar la clave</button>${ifMsg?`<p class="okmsg">${ifMsg}</p>`:''}</div>
+ if(ifMode==='wifi'){h=`<h2>Wifi gratis</h2><div class="ifc"><div class="wfr"><span>Red</span><b>${esc(l.net)}</b><span>Clave</span><b>${l.pass?esc(l.pass):'Sin clave (red abierta)'}</b></div>${l.pass?'<button class="big" data-copyw>Copiar la clave</button>':''}${ifMsg?`<p class="okmsg">${ifMsg}</p>`:''}</div>
   <div class="ifc wqr">${qrSvg(wifiStr(l))}<span>¿Otro celular? Que lo escanee con la cámara y se conecta solo.</span></div>`}
  else if(ifMode==='club'&&REAL_TOK){h=rcHtml()}
  else if(ifMode==='club'){const c=myCard();
@@ -1438,6 +1440,7 @@ function renderInfo(){const B=$('#if-body'),l=loc(),N=clubN();if(B.contains(docu
  else if(ifMode==='sug'){h=`<h2>¿Algo para mejorar?</h2>${sugForm()}${ifMsg?`<p class="rvn" style="margin:0">${ifMsg}</p>`:''}`}
  else if(ifMode==='priv'){h=REAL_TOK?rcPriv():privText()}
  else if(ifMode==='deleted'){h=REAL_TOK?'<h2>Listo</h2><div class="ifc"><p>Borramos tu nombre, tu celular, tu cumpleaños y tus puntos. Ya no quedan guardados en el sistema.</p></div>':'<h2>Listo</h2><div class="ifc"><p>Borramos tu nombre, tu WhatsApp, tu cumpleaños y tus sellos. Ya no quedan guardados en el sistema.</p></div>'}
+ else if(REAL_TOK){h=realInfoHtml(l)}
  else{h=`<h2>${BIZS} · ${SUC[where.suc]}</h2>`;if(feat('info'))h+=`<div class="ifc"><h3>Horarios</h3><p>${esc(l.hours)}</p><h3>Dirección</h3><p>${esc(l.addr)}</p><a class="big" style="text-align:center;text-decoration:none;display:block;padding:14px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.addr)}">Cómo llegar</a><div class="ilinks"><button class="ghost" data-demo="wa">WhatsApp</button><button class="ghost" data-demo="ig">Instagram</button></div>${ifMsg?`<p class="rvn" style="margin:0">${ifMsg}</p>`:''}</div>`;
   h+=`<div class="ifc"><h3>Tu opinión</h3><p><b>Reseña pública en Google Maps:</b> la ve todo el que busca el local.</p><button class="ghost" data-demo="gmaps">Dejar una reseña en Google Maps</button>${feat('sug')?`<hr class="sep">${sugForm(true)}`:''}</div>`;
   if(feat('club'))h+=`<button class="lnk" data-if="priv">Privacidad y bases de la tarjeta de sellos</button>`}
@@ -1452,7 +1455,7 @@ document.addEventListener('click',e=>{const t=e.target;
  const o=t.closest('[data-if]');if(o&&$('#v-cliente').contains(o)){if(o.closest('#bill'))$('#bill').hidden=true;openInfo(o.dataset.if);return}
  if(t.closest('#if-x')){if(ifMode==='priv'&&ifPrev){ifMode=ifPrev;ifPrev=null;renderInfo();return}$('#infosheet').hidden=true;return}
  if(t.closest('[data-del]')){if(!delAsk){delAsk=true;renderInfo();return}const k=mkey();if(S.link[k]===ME)delete S.link[k];if(ME&&S.club.cards[ME])delete S.club.cards[ME];setMe(null);delAsk=false;ifMsg='';save();render();ifMode='deleted';$('#infosheet').scrollTop=0;$('#if-body').innerHTML='<h2>Listo</h2><div class="ifc"><p>Borramos tu nombre, tu WhatsApp, tu cumpleaños y tus sellos. Ya no quedan guardados en el sistema.</p></div>';return}
- if(t.closest('[data-copyw]')){const l=loc();try{navigator.clipboard.writeText(l.pass).then(()=>{ifMsg='¡Clave copiada! Pegala al conectarte a '+l.net+'.';renderInfo()},()=>{ifMsg='Copiala a mano: '+l.pass;renderInfo()})}catch(x){ifMsg='Copiala a mano: '+l.pass;renderInfo()}return}
+ if(t.closest('[data-copyw]')){const l=loc();try{navigator.clipboard.writeText(l.pass).then(()=>{ifMsg='¡Clave copiada! Pegala al conectarte a '+esc(l.net)+'.';renderInfo()},()=>{ifMsg='Copiala a mano: '+esc(l.pass);renderInfo()})}catch(x){ifMsg='Copiala a mano: '+esc(l.pass);renderInfo()}return}
  const dm=t.closest('[data-demo]');if(dm){const l=loc();ifMsg=dm.dataset.demo==='wa'?`En el sistema real abre el WhatsApp del local (${l.wa}).`:dm.dataset.demo==='gmaps'?'En el sistema real abre la página de reseñas de Google Maps del local.':`En el sistema real abre el Instagram del local (@${l.ig}).`;renderInfo();return}
  if(t.closest('[data-notme]')){const k=mkey();if(S.link[k]===ME)delete S.link[k];setMe(null);save();ifMsg='';renderInfo();renderHLinks();return}
  if(t.closest('[data-redeem]')){const c=myCard();if(!c||c.st<clubN())return;c.st=0;c.red++;S.club.redeems.push({t:Date.now(),suc:where.suc});S.calls.push({id:++S.seq,suc:where.suc,mesa:where.mesa,t:Date.now(),done:false,prize:clubPrize(),who:c.n});ifMsg='¡Listo! Ya le avisamos a la moza: te lo lleva a la mesa.';save();render();renderInfo();return}});
@@ -1802,10 +1805,27 @@ async function realMStart(){S=realBase();$('#sample')&&($('#sample').textContent
 let RT={busy:false,sig:'',fail:0};
 function realMsg(t,p){$('#pt-t').textContent=t;$('#pt-p').textContent=p||'';$('#ptoast').hidden=false}
 function realFatal(t,p){document.body.innerHTML='<main style="min-height:100vh;display:grid;place-items:center;padding:24px;text-align:center;font-family:system-ui,sans-serif;background:#fbf4ea;color:#3a2414"><div><h1 style="font-size:26px;margin:0 0 8px"></h1><p style="margin:0;color:#7a5a44"></p></div></main>';document.querySelector('h1').textContent=t;document.querySelector('p').textContent=p}
+/* Info del local y wifi que carga la dueña (pan_info_guardar). Sin datos de la demo. */
+function realInfo(suc,I){I=I&&typeof I==='object'?I:{};Object.keys(LOC_DEF).forEach(k=>delete LOC_DEF[k]);
+ const t=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+ const wa=/^549\d{10}$/.test(I.whatsapp)?I.whatsapp:'',ig=/^[a-z0-9._]{1,30}$/.test(I.instagram)?I.instagram:'';
+ const res=typeof I.resenas==='string'&&/^https:\/\/(g\.page|maps\.app\.goo\.gl|(www\.)?google\.com(\.ar)?|search\.google\.com|maps\.google\.com|g\.co)\/[^\s"'<>\\]*$/.test(I.resenas)?I.resenas:'';
+ S.cfg.loc={[suc]:{addr:t(I.direccion,120),hours:t(I.horarios,160),net:t(I.wifi_red,32),pass:t(I.wifi_clave,63),wa,ig,res}};
+ S.cfg.feat.wifi=I.mostrar_wifi===true&&!!S.cfg.loc[suc].net;S.cfg.feat.info=I.mostrar_info===true}
+function realInfoHtml(l){let h=`<h2>${BIZS} · ${SUC[where.suc]}</h2>`;const c=[];
+ if(l.hours)c.push(`<h3>Horarios</h3><p>${esc(l.hours)}</p>`);
+ if(l.addr)c.push(`<h3>Dirección</h3><p>${esc(l.addr)}</p><a class="big" style="text-align:center;text-decoration:none;display:block;padding:14px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.addr)}">Cómo llegar</a>`);
+ const lk=[];if(l.wa)lk.push(`<a class="ghost" target="_blank" rel="noopener" href="https://wa.me/${l.wa}">WhatsApp</a>`);if(l.ig)lk.push(`<a class="ghost" target="_blank" rel="noopener" href="https://www.instagram.com/${encodeURIComponent(l.ig)}/">Instagram</a>`);
+ if(lk.length)c.push(`<div class="ilinks">${lk.join('')}</div>`);
+ if(feat('info')&&c.length)h+=`<div class="ifc">${c.join('')}</div>`;
+ if(feat('info')&&l.res)h+=`<div class="ifc"><h3>Tu opinión</h3><p><b>Reseña pública en Google Maps:</b> la ve todo el que busca el local.</p><a class="ghost" target="_blank" rel="noopener" href="${esc(l.res)}">Dejar una reseña en Google Maps</a></div>`;
+ if(feat('club'))h+=`<button class="lnk" data-if="priv">Privacidad y bases de la tarjeta de puntos</button>`;
+ return h}
 function realApply(d){
  RT.slug=d.negocio.slug;S.cfg.feat.club=!!(((d.negocio.cfg||{}).club||{}).activo);BIZ=BIZS=esc(d.negocio.nombre);$('#biz-n').textContent=$('#biz-w').textContent=d.negocio.nombre;$('#biz-s').textContent='Carta · Sucursal '+d.sucursal.nombre;document.title=d.negocio.nombre+' · Carta';
  const suc=d.sucursal.slug;Object.keys(SUC).forEach(k=>delete SUC[k]);SUC[suc]=esc(d.sucursal.nombre);
  where={suc,mesa:d.mesa};
+ realInfo(suc,d.sucursal.info);
  realCarta(d.carta);
  const C=d.carta;
  S.out={[suc]:C.agotados||[]};
