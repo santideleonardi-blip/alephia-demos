@@ -1,0 +1,110 @@
+// Panel del dueño: solo él lo ve, con su cuenta
+(function () {
+  'use strict';
+  const { $, $$, esc, money, rpc, toast, setColor, store, fecha, linkCartel } = FID;
+  const A = window.FID_ACCESO;
+  const v = $('#v-dueno');
+  let locs = [], loc = null, D = null;
+
+  A.iniciar(async u => {
+    try { await rpc('fid_reclamar'); } catch (e) {}
+    locs = await rpc('fid_mis_locales') || [];
+    if (!locs.length) { $('#none-mail').textContent = u.email; return A.show('v-none'); }
+    const lastId = store.get('fid-dueno-local');
+    loc = locs.find(l => l.id === lastId) || locs[0];
+    await cargar();
+  });
+
+  async function cargar() {
+    D = await rpc('fid_dueno', { p_local: loc.id });
+    A.show('v-dueno'); pintar();
+  }
+
+  function avisos() {
+    const out = [], hace7 = Date.now() - 7 * 864e5;
+    const cs = D.cargas.filter(x => (x.tipo === 'sello' || x.tipo === 'puntos') && new Date(x.t) > hace7).sort((a, b) => new Date(a.t) - new Date(b.t));
+    const porCli = {}; cs.forEach(x => (porCli[x.cid || x.cliente] = porCli[x.cid || x.cliente] || []).push(x));
+    Object.values(porCli).forEach(a => { for (let i = 0; i + 2 < a.length; i++) if (new Date(a[i + 2].t) - new Date(a[i].t) < 864e5) { out.push(`<b>${esc(a[i].cliente)}</b> tuvo ${Math.max(3, a.length)} cargas en menos de 24 h (cargó ${esc([...new Set(a.map(x => x.empleado))].join(', '))}).`); break; } });
+    const porEmp = {}; cs.forEach(x => porEmp[x.empleado] = (porEmp[x.empleado] || 0) + 1); const ks = Object.keys(porEmp);
+    if (ks.length > 1) { const avg = cs.length / ks.length; ks.forEach(k => { if (porEmp[k] >= avg * 1.8 && porEmp[k] >= 4) out.push(`<b>${esc(k)}</b> cargó ${porEmp[k]} veces esta semana, mucho más que el resto.`); }); }
+    D.cargas.filter(x => x.tipo === 'rechazo' && new Date(x.t) > hace7).forEach(x => out.push(`<b>${esc(x.cliente)}</b> rechazó una carga de ${esc(x.empleado)} (${esc(x.det)}): dijo que no fue él.`));
+    return out;
+  }
+
+  const premRow = p => `<div class="prow"><input placeholder="Puntos" inputmode="numeric" value="${esc(p.pts)}" aria-label="Puntos"><input placeholder="Premio (ej: 10% off)" maxlength="50" value="${esc(p.txt)}" aria-label="Premio"><button type="button" class="rm" aria-label="Quitar">×</button></div>`;
+  const srvRow = x => `<div class="prow" style="grid-template-columns:1fr 110px 40px"><input placeholder="Servicio (ej: Corte)" maxlength="30" value="${esc(x.n)}" aria-label="Servicio"><input placeholder="Puntos" inputmode="numeric" value="${esc(x.pts)}" aria-label="Puntos"><button type="button" class="rm" aria-label="Quitar">×</button></div>`;
+
+  function pintar() {
+    const l = D.local, E = D.eventos || {}, s = l.modo === 'sellos', conPts = l.modo !== 'ninguno', B = l.btn || {};
+    setColor(v, l.color); document.title = l.nombre + ' · Panel';
+    const mx = Math.max(1, ...D.semana.map(d => d.n));
+    const dia = d => new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'short' }).slice(0, 3);
+    let h = `<div class="pnl"><div class="pnl-hd"><div class="av">${esc(l.emoji)}</div><div><h1>${esc(l.nombre)}</h1><small>Panel del dueño</small></div><div class="sp" style="display:flex;gap:8px;flex-wrap:wrap">${locs.length > 1 ? `<select id="pick" class="btn gh sm">${locs.map(x => `<option value="${esc(x.id)}" ${x.id === loc.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}${conPts ? '<button class="btn gh sm" id="b-caja">Abrir la caja</button>' : ''}<button class="btn gh sm" id="b-salir">Salir</button></div></div>`;
+    if (!l.activo) h += `<div class="paused">⏸ El servicio está pausado: tus clientes no ven la página. Hablá con Alephia para reactivarlo.</div>`;
+    const av = conPts ? avisos() : [];
+    if (av.length) h += `<div class="sec-t">⚠️ Para revisar</div>` + av.map(x => `<div class="av2">⚠️<div>${x}</div></div>`).join('');
+    h += `<div class="kpis"><div class="kpi"><b>${E.scan || 0}</b><span>Toques y escaneos (30 días)</span></div>`;
+    if (B.google && B.google.on) h += `<div class="kpi"><b>${E.review || 0}</b><span>Fueron a dejar reseña</span></div>`;
+    [['ig', 'Fueron a Instagram'], ['wa', 'Abrieron WhatsApp'], ['wifi', 'Pidieron el Wi-Fi']].forEach(([k, t]) => { if (B[k] && B[k].on) h += `<div class="kpi"><b>${E[k] || 0}</b><span>${t}</span></div>`; });
+    if (conPts) h += `<div class="kpi"><b>${D.clientes}</b><span>Clientes con tarjeta</span></div><div class="kpi"><b>${D.volvieron}</b><span>Volvieron más de una vez</span></div><div class="kpi"><b>${D.dados}</b><span>${s ? 'Sellos dados' : 'Puntos dados'} (30 días)</span></div><div class="kpi"><b>${D.premios}</b><span>Premios entregados</span></div>`;
+    h += `</div><div class="sec-t">Toques y escaneos de la semana</div><div class="bars">${D.semana.map(d => `<div style="height:${d.n / mx * 100}%"><em>${d.n}</em><span>${dia(d.dia)}</span></div>`).join('')}</div>`;
+    if (conPts) {
+      h += `<div class="sec-t">👥 Empleados de la caja</div><div class="cfg"><div>${D.empleados.map(e => `<div class="emp"><b>${esc(e.nombre)}</b><button class="btn gh sm" data-del="${esc(e.id)}" style="color:var(--bad)">Quitar</button></div>`).join('') || '<p class="sub">Todavía no cargaste empleados. Sin empleados, la caja la abrís vos desde “Abrir la caja”.</p>'}</div>
+       <form id="f-emp" class="two" style="margin-top:12px;grid-template-columns:1fr 120px auto;align-items:end" novalidate><label class="fld" style="margin:0"><span>Nombre</span><input name="n" maxlength="30"></label><label class="fld" style="margin:0"><span>PIN (4 números)</span><input name="p" inputmode="numeric" maxlength="4" autocomplete="off"></label><button class="btn dk">Agregar</button></form>
+       <p class="sub" style="margin-top:10px;font-size:13px">Cada empleado entra a la caja con su PIN una sola vez y queda abierta en su celu. Si alguien deja de trabajar, tocá “Quitar” y su caja se cierra al instante. Link de la caja: <b>${esc(FID.C.sitio.replace(/^https:\/\//, ''))}/caja/${esc(l.slug)}</b></p></div>`;
+      h += `<div class="sec-t">${s ? '🎟️ Tu tarjeta de sellos' : '💎 Puntos y premios'}</div><form class="cfg" id="f-cfg" novalidate>`;
+      if (s) h += `<div class="two"><label class="fld"><span>Sellos para el premio</span><select name="meta">${[5, 6, 8, 10, 12].map(n => `<option ${n === l.sellos.meta ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label class="fld"><span>Premio</span><input name="premio" maxlength="60" value="${esc(l.sellos.premio)}"></label></div>`;
+      else {
+        const P = l.puntos;
+        h += `<label class="fld"><span>¿Cómo se suman?</span><select name="tipo"><option value="servicios" ${P.tipo === 'servicios' ? 'selected' : ''}>Por servicio o producto (el empleado toca lo que hizo)</option><option value="monto" ${P.tipo === 'monto' ? 'selected' : ''}>Por monto de la compra</option></select></label>
+         <div id="cf-srv" ${P.tipo === 'servicios' ? '' : 'hidden'}><span class="lbl">Servicios y cuántos puntos dan</span><div id="srvs" style="margin-top:6px">${P.servicios.map(srvRow).join('')}</div><button type="button" class="btn gh sm" id="b-adds" style="margin:4px 0 14px">+ Agregar servicio</button></div>
+         <label class="fld" id="cf-monto" ${P.tipo === 'monto' ? '' : 'hidden'}><span>1 punto cada (pesos de compra)</span><input name="cada" inputmode="numeric" value="${P.cada}"></label>
+         <span class="lbl">Premios</span><div id="prems" style="margin-top:6px">${P.premios.map(premRow).join('')}</div><button type="button" class="btn gh sm" id="b-addp" style="margin:4px 0 14px">+ Agregar premio</button>`;
+      }
+      h += `<span class="lbl" style="display:block;margin:6px 0">Topes (para que nadie sume de más)</span><div class="two">${s ? `<label class="fld"><span>1 sello cada</span><select name="horas">${[3, 6, 12, 24, 48].map(n => `<option value="${n}" ${n === l.topes.horas ? 'selected' : ''}>${n} horas</option>`).join('')}</select></label>` : `<label class="fld"><span>Máximo de puntos por carga</span><input name="maxPts" inputmode="numeric" value="${l.topes.maxPts}"></label>`}<label class="fld"><span>Cargas por día por cliente</span><select name="dia">${[1, 2, 3, 5].map(n => `<option ${n === l.topes.dia ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div><button class="btn dk">Guardar</button></form>`;
+      h += `<div class="sec-t">🧾 Historial de cargas (30 días)</div><div style="overflow-x:auto"><table class="tbl"><tr><th>Cuándo</th><th>Cliente</th><th>Qué</th><th>Cargó</th></tr>${D.cargas.slice(0, 60).map(x => `<tr><td>${fecha(x.t)}</td><td><b>${esc(x.cliente)}</b></td><td>${x.tipo === 'canje' ? '🎁 ' : x.tipo === 'rechazo' ? '🚫 No fue él: ' : ''}${esc(x.det)}${x.tipo === 'puntos' ? ' · +' + x.n : ''}</td><td>${esc(x.empleado)}</td></tr>`).join('') || '<tr><td colspan="4">Todavía no hay cargas.</td></tr>'}</table></div>`;
+      if (D.top.length) h += `<div class="sec-t">Clientes que más vienen</div><div style="overflow-x:auto"><table class="tbl"><tr><th>Cliente</th><th>Visitas</th><th>${s ? 'Sellos' : 'Puntos'}</th><th>Última vez</th></tr>${D.top.map(c => `<tr><td><b>${esc(c.nombre)}</b></td><td>${c.visitas}</td><td>${s ? c.sellos + '/' + l.sellos.meta : c.puntos}</td><td>${c.ultima ? fecha(c.ultima, { day: 'numeric', month: 'short' }) : '—'}</td></tr>`).join('')}</table></div>`;
+    }
+    h += `<p class="gnote">ℹ️ Los sellos y puntos se dan por comprar, nunca por dejar reseña, y el botón de reseña lo ven todos tus clientes por igual. Así lo pide Google para que tus reseñas no se borren.<br>Los botones del cartel y a dónde lleva los cambia Alephia: escribinos si querés modificar algo.</p></div>`;
+    v.innerHTML = h;
+    enlazar();
+  }
+
+  function enlazar() {
+    const l = D.local;
+    $('#b-salir').onclick = () => A.salir();
+    const pk = $('#pick'); if (pk) pk.onchange = async () => { loc = locs.find(x => x.id === pk.value); store.set('fid-dueno-local', loc.id); await cargar(); };
+    const bc = $('#b-caja');
+    if (bc) bc.onclick = async () => { try { const r = await rpc('fid_dueno_caja', { p_local: l.id }); store.set('fid-caja-' + l.slug, r.token); location.href = '/caja/' + l.slug; } catch (e) { toast(e.message); } };
+    $$('[data-del]', v).forEach(b => b.onclick = async () => {
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '¿Seguro?'; return; }
+      try { await rpc('fid_dueno_empleado_quitar', { p_local: l.id, p_empleado: b.dataset.del }); toast('Empleado quitado: su caja ya se cerró'); await cargar(); } catch (e) { toast(e.message); }
+    });
+    const fe = $('#f-emp');
+    if (fe) fe.onsubmit = async e => {
+      e.preventDefault(); const n = fe.n.value.trim(), p = fe.p.value.trim();
+      if (!n) return toast('Escribí el nombre'); if (!/^\d{4}$/.test(p)) return toast('El PIN son 4 números');
+      try { await rpc('fid_dueno_empleado', { p_local: l.id, p_nombre: n, p_pin: p }); toast(n + ' ya puede usar la caja con su PIN'); await cargar(); } catch (x) { toast(x.message); }
+    };
+    const f = $('#f-cfg'); if (!f) return;
+    const bindRm = () => $$('.rm', f).forEach(b => b.onclick = () => b.parentElement.remove()); bindRm();
+    const ap = $('#b-addp'); if (ap) ap.onclick = () => { $('#prems').insertAdjacentHTML('beforeend', premRow({ pts: '', txt: '' })); bindRm(); };
+    const as = $('#b-adds'); if (as) as.onclick = () => { $('#srvs').insertAdjacentHTML('beforeend', srvRow({ n: '', pts: '' })); bindRm(); };
+    if (f.tipo) f.tipo.onchange = () => { $('#cf-srv').hidden = f.tipo.value !== 'servicios'; $('#cf-monto').hidden = f.tipo.value !== 'monto'; };
+    f.onsubmit = async e => {
+      e.preventDefault(); const p = { tope_dia: +f.dia.value };
+      if (l.modo === 'sellos') { p.sellos_meta = +f.meta.value; p.sellos_premio = f.premio.value; p.tope_horas = +f.horas.value; }
+      else {
+        const num = x => +String(x).replace(/\D/g, '');
+        p.puntos_tipo = f.tipo.value;
+        p.servicios = $$('#srvs .prow', f).map(r => ({ n: r.children[0].value.trim(), pts: num(r.children[1].value) })).filter(x => x.n || x.pts);
+        p.premios = $$('#prems .prow', f).map(r => ({ pts: num(r.children[0].value), txt: r.children[1].value.trim() })).filter(x => x.txt || x.pts);
+        if (p.puntos_tipo === 'monto') { const c = num(f.cada.value); if (!c) return toast('Poné cada cuántos pesos se suma 1 punto'); p.puntos_cada = c; }
+        else if (!p.servicios.length) return toast('Cargá al menos un servicio con sus puntos');
+        const mp = num(f.maxPts.value); if (!mp) return toast('Poné el máximo de puntos por carga'); p.tope_max_pts = mp;
+      }
+      const b = f.querySelector('button.dk'); b.disabled = true;
+      try { await rpc('fid_dueno_cfg', { p_local: l.id, p }); toast('Guardado ✔'); await cargar(); } catch (x) { toast(x.message); b.disabled = false; }
+    };
+  }
+})();

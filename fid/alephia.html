@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0E0F1A">
+<title>Alephia · Carteles</title>
+<link rel="stylesheet" href="/fid/vendor/nunito.css">
+<link rel="stylesheet" href="/fid/comun.css">
+</head>
+<body data-titulo="Panel de Alephia">
+<section class="view" id="v-login" hidden>
+ <div class="login">
+  <div class="av" style="background:var(--dk);color:var(--amb)">ⓐ</div>
+  <h1 id="lg-t">Panel de Alephia</h1>
+  <p id="lg-h">Entrá con el email y la contraseña de tu cuenta.</p>
+  <form id="f-lg" novalidate>
+   <label class="fld"><input id="lg-mail" type="email" autocomplete="email" placeholder="Email"></label>
+   <label class="fld" id="lg-pwl"><input id="lg-pw" type="password" autocomplete="current-password" placeholder="Contraseña"></label>
+   <button class="btn dk" id="lg-go" style="width:100%">Entrar</button>
+  </form>
+  <p class="hint" id="lg-msg" hidden></p>
+  <p class="hint"><a href="#" id="lg-sw">Crear mi cuenta</a> · <a href="#" id="lg-fg">Me olvidé la contraseña</a></p>
+ </div>
+</section>
+<section class="view" id="v-reset" hidden>
+ <div class="login"><h1>Elegí tu contraseña nueva</h1><p>Mínimo 8 caracteres, con letras y números.</p>
+  <label class="fld"><input id="rs-pw" type="password" autocomplete="new-password" placeholder="Contraseña nueva"></label>
+  <button class="btn dk" id="rs-go" style="width:100%">Guardar</button><p class="hint" id="rs-msg" hidden></p></div>
+</section>
+<section class="view" id="v-none" hidden>
+ <div class="login"><h1>Esta cuenta no es de Alephia</h1><p>Entraste como <b id="none-mail"></b>.</p><button class="btn gh" id="none-out">Salir</button></div>
+</section>
+<section class="view" id="v-adm" hidden></section>
+<div class="toast" id="toast" role="status"></div>
+<script src="/fid/config.js"></script>
+<script src="/fid/vendor/supabase.js"></script>
+<script src="/fid/vendor/qrcode.js"></script>
+<script src="/fid/comun.js"></script>
+<script src="/fid/acceso.js"></script>
+<script src="/fid/alephia.js"></script>
+</body>
+</html>
