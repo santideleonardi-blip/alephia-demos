@@ -39,10 +39,11 @@
     setColor(v, l.color); document.title = l.nombre + ' · Panel';
     const mx = Math.max(1, ...D.semana.map(d => d.n));
     const dia = d => new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'short' }).slice(0, 3);
-    let h = `<div class="pnl"><div class="pnl-hd"><div class="av">${esc(l.emoji)}</div><div><h1>${esc(l.nombre)}</h1><small>Panel del dueño</small></div><div class="sp" style="display:flex;gap:8px;flex-wrap:wrap">${locs.length > 1 ? `<select id="pick" class="btn gh sm">${locs.map(x => `<option value="${esc(x.id)}" ${x.id === loc.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}${conPts ? '<button class="btn gh sm" id="b-caja">Abrir la caja</button>' : ''}<button class="btn gh sm" id="b-salir">Salir</button></div></div>`;
+    let h = `<div class="pnl"><div class="pnl-hd"><div class="av ${FID.img(l.logo) ? 'conlogo' : ''}">${FID.img(l.logo) ? `<img src="${esc(FID.img(l.logo))}" alt="">` : esc(l.emoji)}</div><div><h1>${esc(l.nombre)}</h1><small>Panel del dueño</small></div><div class="sp" style="display:flex;gap:8px;flex-wrap:wrap">${locs.length > 1 ? `<select id="pick" class="btn gh sm">${locs.map(x => `<option value="${esc(x.id)}" ${x.id === loc.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}${conPts ? '<button class="btn gh sm" id="b-caja">Abrir la caja</button>' : ''}<button class="btn gh sm" id="b-salir">Salir</button></div></div>`;
     if (!l.activo) h += `<div class="paused">⏸ El servicio está pausado: tus clientes no ven la página. Hablá con Alephia para reactivarlo.</div>`;
     const av = conPts ? avisos() : [];
     if (av.length) h += `<div class="sec-t">⚠️ Para revisar</div>` + av.map(x => `<div class="av2">⚠️<div>${x}</div></div>`).join('');
+    h += `<div class="sec-t">🎨 Cómo se ve tu página</div><div class="cfg"><div id="imgs"></div><p class="sub" style="margin-top:10px;font-size:13px"><a href="${esc(linkCartel(l.slug))}" target="_blank" rel="noopener">Ver mi página como la ven mis clientes ↗</a></p></div>`;
     h += `<div class="kpis"><div class="kpi"><b>${E.scan || 0}</b><span>Toques y escaneos (30 días)</span></div>`;
     if (B.google && B.google.on) h += `<div class="kpi"><b>${E.review || 0}</b><span>Fueron a dejar reseña</span></div>`;
     [['ig', 'Fueron a Instagram'], ['wa', 'Abrieron WhatsApp'], ['wifi', 'Pidieron el Wi-Fi']].forEach(([k, t]) => { if (B[k] && B[k].on) h += `<div class="kpi"><b>${E[k] || 0}</b><span>${t}</span></div>`; });
@@ -72,6 +73,7 @@
 
   function enlazar() {
     const l = D.local;
+    FID.editorImagenes($('#imgs'), l, () => pintar());
     $('#b-salir').onclick = () => A.salir();
     const pk = $('#pick'); if (pk) pk.onchange = async () => { loc = locs.find(x => x.id === pk.value); store.set('fid-dueno-local', loc.id); await cargar(); };
     const bc = $('#b-caja');

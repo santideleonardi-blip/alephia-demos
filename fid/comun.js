@@ -46,5 +46,52 @@
   }
   const fecha = (t, o) => new Date(t).toLocaleString('es-AR', o || { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const linkCartel = slug => C.sitio + '/r/' + slug;
-  window.FID = { sb, $, $$, esc, money, rpc, toast, setColor, colorOk, store, confetti, cada, fecha, linkCartel, C };
+  // Imágenes del local (logo y portada) en el almacenamiento público
+  const IMG_RE = /^[0-9a-f-]{36}\/(logo|portada)-[a-z0-9]{6,24}\.jpg$/;
+  const img = path => IMG_RE.test(path || '') ? C.url + '/storage/v1/object/public/fid-imagenes/' + path : '';
+  function achicar(file, tipo) {
+    return new Promise((ok, mal) => {
+      if (!/^image\//.test(file.type)) return mal(new Error('Elegí una imagen (foto o logo)'));
+      const u = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        const [W, H] = tipo === 'logo' ? [400, 400] : [1200, 600];
+        const r = Math.max(W / im.width, H / im.height), w = im.width * r, h = im.height * r;
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
+        cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H); cx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); URL.revokeObjectURL(u);
+        const intento = q => cv.toBlob(b => { if (!b) return mal(new Error('No se pudo leer la imagen')); if (b.size > 580000 && q > .5) return intento(q - .12); ok(b); }, 'image/jpeg', q);
+        intento(.85);
+      };
+      im.onerror = () => { URL.revokeObjectURL(u); mal(new Error('No se pudo abrir esa imagen')); };
+      im.src = u;
+    });
+  }
+  async function subirImagen(localId, tipo, file) {
+    const blob = await achicar(file, tipo);
+    const r = [...crypto.getRandomValues(new Uint8Array(8))].map(x => (x % 36).toString(36)).join('');
+    const name = localId + '/' + tipo + '-' + r + '.jpg';
+    const { error } = await sb.storage.from('fid-imagenes').upload(name, blob, { contentType: 'image/jpeg', upsert: false });
+    if (error) throw new Error('No se pudo subir la imagen');
+    const res = await rpc('fid_imagenes_guardar', tipo === 'logo' ? { p_local: localId, p_logo: name } : { p_local: localId, p_portada: name });
+    const viejo = res && (res.viejo_logo || res.vieja_portada); if (viejo) sb.storage.from('fid-imagenes').remove([viejo]).catch(() => {});
+    return name;
+  }
+  async function quitarImagen(localId, tipo) {
+    const res = await rpc('fid_imagenes_guardar', tipo === 'logo' ? { p_local: localId, p_logo: '' } : { p_local: localId, p_portada: '' });
+    const viejo = res && (res.viejo_logo || res.vieja_portada); if (viejo) sb.storage.from('fid-imagenes').remove([viejo]).catch(() => {});
+  }
+  // Editor de logo y portada (lo usan el panel del dueño y el de Alephia)
+  function editorImagenes(box, local, alCambiar) {
+    const slot = (tipo, t, ayuda) => `<div class="islot i-${tipo}"><div class="iprev">${local[tipo] ? `<img src="${esc(img(local[tipo]))}" alt="">` : `<span>${tipo === 'logo' ? esc(local.emoji || '🏪') : 'Sin foto'}</span>`}</div><div><b>${t}</b><small>${ayuda}</small><div class="iacts"><label class="btn gh sm">${local[tipo] ? 'Cambiar' : 'Subir'}<input type="file" accept="image/*" data-up="${tipo}" hidden></label>${local[tipo] ? `<button type="button" class="btn gh sm" data-qx="${tipo}" style="color:var(--bad)">Quitar</button>` : ''}</div></div></div>`;
+    box.innerHTML = slot('logo', 'Logo', 'Cuadrado. Va en el círculo de arriba.') + slot('portada', 'Foto de portada', 'Horizontal: el local, el salón, un trabajo. Va de fondo arriba.');
+    box.querySelectorAll('[data-up]').forEach(i => i.onchange = async () => {
+      const f = i.files && i.files[0]; if (!f) return; const lab = i.parentElement; lab.classList.add('cargando');
+      try { local[i.dataset.up] = await subirImagen(local.id, i.dataset.up, f); toast('Imagen guardada ✔'); editorImagenes(box, local, alCambiar); if (alCambiar) alCambiar(); }
+      catch (e) { toast(e.message); lab.classList.remove('cargando'); }
+    });
+    box.querySelectorAll('[data-qx]').forEach(b => b.onclick = async () => {
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '¿Seguro?'; return; }
+      try { await quitarImagen(local.id, b.dataset.qx); local[b.dataset.qx] = ''; toast('Imagen quitada'); editorImagenes(box, local, alCambiar); if (alCambiar) alCambiar(); } catch (e) { toast(e.message); }
+    });
+  }
+  window.FID = { sb, $, $$, esc, money, rpc, toast, setColor, colorOk, store, confetti, cada, fecha, linkCartel, img, editorImagenes, C };
 })();

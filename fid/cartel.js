@@ -12,7 +12,8 @@
   const waLink = n => { n = String(n || '').replace(/\D/g, ''); if (!n.startsWith('54')) n = '549' + n; return 'https://wa.me/' + n; };
 
   function head(l) {
-    return `<div class="tap-hd"><div class="av">${esc(l.emoji)}</div><h1>${esc(l.nombre)}</h1>${l.rubro ? `<p>${esc(l.rubro)}</p>` : ''}</div>`;
+    const por = FID.img(l.portada), logo = FID.img(l.logo);
+    return `<div class="tap-hd ${por ? 'foto' : ''}">${por ? `<div class="por" style="background-image:url('${esc(por)}')"></div>` : ''}<div class="av ${logo ? 'conlogo' : ''}">${logo ? `<img src="${esc(logo)}" alt="Logo de ${esc(l.nombre)}">` : esc(l.emoji)}</div><h1>${esc(l.nombre)}</h1>${l.rubro ? `<p>${esc(l.rubro)}</p>` : ''}</div>`;
   }
   function pie() {
     return `<div class="foot">Hecho por <b>Alephia</b>${T ? ' · <a href="#" id="b-borrar" style="color:inherit">Borrar mis datos</a>' : ''}</div>`;
@@ -26,7 +27,7 @@
     if (r.link) { if (httpsOk(r.link)) location.replace(r.link); return; }
     if (r.pausado) {
       setColor(view, r.color); document.title = r.nombre;
-      root.innerHTML = head({ nombre: r.nombre, emoji: r.emoji }) + `<div class="box closed"><i>🙌</i><b>¡Gracias por pasar!</b><p>Esta página no está disponible por el momento.</p></div><div class="foot">Hecho por <b>Alephia</b></div>`;
+      root.innerHTML = head({ nombre: r.nombre, emoji: r.emoji, logo: r.logo, portada: r.portada }) + `<div class="box closed"><i>🙌</i><b>¡Gracias por pasar!</b><p>Esta página no está disponible por el momento.</p></div><div class="foot">Hecho por <b>Alephia</b></div>`;
       return;
     }
     L = r.local; T = r.tarjeta;

@@ -6,3 +6,10 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create schema privado; create table privado.admins(user_id uuid primary key);
 insert into auth.users values ('00000000-0000-0000-0000-00000000000a','santi@alephia.dev',now()),('00000000-0000-0000-0000-00000000000b','duena@barberia.com',now()),('00000000-0000-0000-0000-00000000000c','otro@x.com',now());
 insert into privado.admins values ('00000000-0000-0000-0000-00000000000a');
+create schema if not exists storage;
+create table if not exists storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+create table if not exists storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid, unique(bucket_id,name));
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon, authenticated;
+grant select, insert, delete on storage.objects to authenticated;
+create policy leer on storage.objects for select using (true);
