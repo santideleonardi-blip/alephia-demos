@@ -19,8 +19,6 @@ begin
   return fid._es_dueno(split_part(p_name, '/', 1)::uuid);
 end $$;
 
-drop policy if exists fid_imagenes_subir on storage.objects;
-drop policy if exists fid_imagenes_borrar on storage.objects;
 create policy fid_imagenes_subir on storage.objects for insert to authenticated
   with check (bucket_id = 'fid-imagenes' and public.fid_imagen_permitida(name));
 create policy fid_imagenes_borrar on storage.objects for delete to authenticated
@@ -79,5 +77,6 @@ end $$;
 -- Lista de Alephia: fid_admin usa _publico, así que ya trae logo y portada.
 
 revoke all on function public.fid_imagen_permitida(text), public.fid_imagenes_guardar(uuid, text, text) from public, anon, authenticated;
+revoke all on function fid._publico(fid.locales) from public, anon, authenticated;
 grant execute on function public.fid_imagen_permitida(text), public.fid_imagenes_guardar(uuid, text, text) to authenticated;
 grant execute on function public.fid_cartel(text, text) to anon, authenticated;
