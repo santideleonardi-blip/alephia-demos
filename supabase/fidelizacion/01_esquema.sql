@@ -69,6 +69,7 @@ create table fid.sesiones (
   vence timestamptz not null
 );
 create index on fid.sesiones(local_id);
+create index on fid.sesiones(empleado_id);
 
 -- Clientes del local (datos personales: solo con consentimiento)
 create table fid.clientes (
@@ -110,6 +111,7 @@ create table fid.pendientes (
   det text not null check (length(det) <= 200),
   t timestamptz not null default now()
 );
+create index on fid.pendientes(local_id);
 
 -- Pedidos de premio
 create table fid.canjes (
