@@ -81,6 +81,7 @@
     let h = '';
     if (pd) h += `<div class="box conf"><div class="ct">${s ? '🎟️' : '💎'}</div><b>¿Confirmás ${s ? '+1 sello' : '+' + pd.n + ' puntos'}?</b><p>${esc(pd.empleado)} te ${s ? 'lo' : 'los'} quiere sumar en ${esc(L.nombre)}${s ? '' : ' · ' + esc(pd.det)}.</p><div class="two"><button class="btn gh" id="b-pno">No fui yo</button><button class="btn pri" id="b-psi">Sí, confirmar</button></div></div>`;
     h += `<div class="box"><div class="hi"><h2>Hola, ${esc(String(c.nombre).split(' ')[0])} 👋</h2><a href="#" id="b-out">No soy yo</a></div>`;
+    if (!pd) h += `<button class="btn dk" id="b-qr" style="width:100%;margin-top:12px">📱 Mostrar mi QR para sumar</button>`;
     if (s) {
       const m = L.sellos.meta, n = Math.min(c.sellos, m);
       h += `<p class="sub">${n >= m ? '¡Completaste la tarjeta! 🎉' : `Te ${m - n === 1 ? 'falta 1 sello' : 'faltan ' + (m - n) + ' sellos'} para: <b>${esc(L.sellos.premio)}</b>`}</p>
@@ -141,18 +142,44 @@
     if (si) si.onclick = () => accion('fid_confirmar', { p_si: true });
     if (no) no.onclick = () => accion('fid_confirmar', { p_si: false }, 'Listo, no se sumó nada');
     $$('[data-canje]').forEach(b => b.onclick = () => accion('fid_pedir_canje', { p_idx: +b.dataset.canje }));
+    const bq = $('#b-qr');
+    if (bq) bq.onclick = abrirQR;
     const cx = $('#b-cx');
     if (cx) cx.onclick = () => accion('fid_cancelar_canje');
     // Animaciones cuando suma
     if (antes && T) {
       const s = L.modo === 'sellos', d = s ? T.sellos - antes.sellos : T.puntos - antes.puntos;
       if (d > 0) {
+        cerrarQR();
         if (s) $$('.st.on').slice(-d).forEach(x => x.classList.add('new')); else { const p = $('.pts'); if (p) p.classList.add('bump'); }
         toast(s ? '¡Sumaste un sello!' : '¡Sumaste ' + d + ' puntos!'); if (navigator.vibrate) navigator.vibrate(60);
       }
       const k = T.canje;
       if (k && k.estado === 'entregado' && !store.get('fid-won-' + k.id)) { store.set('fid-won-' + k.id, '1'); premio(k.premio); }
     }
+  }
+
+  // QR del cliente: un código nuevo cada minuto; vence a los 3 minutos y sirve para una sola carga
+  let qrM = null, qrT = null, qrTick = null;
+  function cerrarQR() { if (qrM) { qrM.remove(); qrM = null; } clearTimeout(qrT); clearInterval(qrTick); }
+  async function abrirQR() {
+    cerrarQR();
+    qrM = document.createElement('div'); qrM.className = 'won';
+    qrM.innerHTML = `<div class="in qrc"><b>Mostrale este QR a la caja</b><p>Te escanean y se suma al toque.</p><div class="qbig" id="qbig">…</div><div class="qcod" id="qcod"></div><p class="sub" id="qseg" style="margin:6px 0 14px"></p><button class="btn gh" style="width:100%" id="b-qx">Cerrar</button></div>`;
+    document.body.appendChild(qrM); qrM.querySelector('#b-qx').onclick = cerrarQR; qrM.onclick = e => { if (e.target === qrM) cerrarQR(); };
+    const pedir = async () => {
+      try {
+        const r = await rpc('fid_mi_codigo', { p_slug: slug, p_disp: store.get(DK) });
+        if (!qrM) return;
+        const q = qrcode(0, 'M'); q.addData('FID:' + r.codigo); q.make();
+        qrM.querySelector('#qbig').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+        qrM.querySelector('#qcod').textContent = r.codigo.replace(/(\d{3})(\d{3})/, '$1 $2');
+        let s = 60; const tick = () => { const e = qrM && qrM.querySelector('#qseg'); if (e) e.textContent = 'Se renueva en ' + s + ' s'; s--; };
+        clearInterval(qrTick); tick(); qrTick = setInterval(tick, 1000);
+        clearTimeout(qrT); qrT = setTimeout(pedir, 60000);
+      } catch (e) { toast(e.message); cerrarQR(); }
+    };
+    pedir();
   }
 
   function premio(txt) {
