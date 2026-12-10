@@ -80,6 +80,37 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
 .sucs{display:flex;gap:14px;flex-wrap:wrap}.sucs label{display:flex;gap:6px;align-items:center;color:var(--ink)}.sucs input{width:20px;min-height:20px}
 .danger{color:var(--red)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--crust);color:#fff;padding:12px 18px;border-radius:14px;font-weight:800;z-index:9}
+.salg{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;margin:14px 0}
+.sale,.salp{background:var(--card);border-radius:18px;padding:14px;display:grid;gap:12px;align-content:start}
+.slform{background:var(--card);border-radius:18px;padding:14px}.slform summary{font-weight:900;font-size:18px;cursor:pointer;min-height:32px}
+.slgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin:12px 0 16px}
+.slgrid input[type=range],.slbox input[type=range]{width:100%;accent-color:#6b3a17;min-height:32px}
+.slbox h3{font-size:18px;margin-bottom:6px}
+.sadd{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sadd b{width:100%;font-size:14px;color:var(--soft)}
+.sadd button,.sbt button,.slfl button{background:var(--bg);border:2px solid var(--line);font-weight:800;min-height:40px;font-size:14px}
+.slfl{display:flex;flex-wrap:wrap;gap:6px}.slfl button[aria-pressed=true]{background:#6b3a17;color:#fff7ec;border-color:#6b3a17}
+.sbt{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}button.sdel{color:var(--red);border-color:currentColor}
+#sl-svg{width:100%;height:auto;display:block;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:12px;background:light-dark(#f3ebe0,#1c140e)}
+#sl-svg [data-si]{cursor:grab}
+#sl-svg .sf{fill:light-dark(#fffaf3,#2a1f17)}#sl-svg .sg{fill:none;stroke:light-dark(#eadfd2,#3b2e24);stroke-width:.04}
+#sl-svg .swl{stroke:light-dark(#6b5a4c,#b8a493);stroke-width:.28;stroke-linecap:round}#sl-svg .sgl{stroke:#7cc4e4;stroke-width:.36;stroke-linecap:round}
+#sl-svg .sout{fill:light-dark(#e2ded8,#3a3631)}#sl-svg .sout.patio{fill:light-dark(#cfe0bf,#2f3d27)}
+#sl-svg .sdr{fill:#e5533d}#sl-svg .sct{fill:#6b3a17}
+#sl-svg .stb{fill:#d9b48a;stroke:#a77d55;stroke-width:.06}#sl-svg .sch{fill:#8a5a33}#sl-svg .sbn{fill:#7a4a2a}
+#sl-svg .swl2{fill:light-dark(#6b5a4c,#b8a493)}#sl-svg .scol{fill:light-dark(#9b8b7d,#b8a493)}#sl-svg .spl{fill:#5f8f4e}#sl-svg .sst{fill:#c99a6c}#sl-svg .ssl{stroke:#8a5a33;stroke-width:.05}
+#sl-svg text{font:900 .62px Nunito,system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;fill:light-dark(#3a2414,#f6ece2);pointer-events:none}
+#sl-svg [data-si] text{fill:#3a2414}#sl-svg .stw{fill:#fff7ec!important}#sl-svg .slb{fill:#5f8f4e}
+#sl-svg .on .stb,#sl-svg .on .sct,#sl-svg .on .sdr,#sl-svg .on .swl2,#sl-svg .on .scol,#sl-svg .on .spl,#sl-svg .on .sst{stroke:#e5533d;stroke-width:.16}
+.splano{position:relative;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:light-dark(#f7efe4,#21180f)}
+.splano canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+@media(max-width:860px){.salg{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.plano-x{height:auto;min-height:0;aspect-ratio:1/1}}
+.plano canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.pload{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft);font-weight:800;padding:20px;text-align:center}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{min-height:40px;font-size:14px;padding:0 12px}.seg button[aria-pressed=true]{background:var(--crust);color:#fff;border-color:var(--crust)}
+.fl{display:block;font-size:14px;color:var(--soft);font-weight:800;margin:6px 0 4px}.shint{color:var(--soft)}.err{color:var(--red);font-weight:700;margin:4px 0}
+.sl-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.sl-st{flex:1;min-width:220px;color:var(--soft);font-weight:700;margin:0}.sl-st.dirty{color:var(--red)}
+#p-sal .sdel{color:var(--red)}
 </style>
 </head>
 <body>
@@ -140,6 +171,7 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
       <button role="tab" data-tab="promo" aria-selected="false">Promos</button>
       <button role="tab" data-tab="cli" aria-selected="false">Clientes y puntos</button>
       <button role="tab" data-tab="suc" aria-selected="false">Sucursales</button>
+      <button role="tab" data-tab="sal" aria-selected="false">Salón</button>
       <button role="tab" data-tab="reg" aria-selected="false">Registro</button>
     </nav>
 
@@ -182,6 +214,35 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
         <p class="soft" style="margin:0;font-size:14px">Si usás la tarjeta de puntos (guarda nombres y teléfonos), inscribí esa base en el Registro Nacional de Bases de Datos de la AAIP: es un trámite gratis por Trámites a Distancia.</p>
       </form>
       <h2 style="margin-bottom:14px">Sucursales</h2><div class="suc" id="s-list"></div></section>
+
+    <section id="p-sal" hidden>
+      <h2 style="margin-bottom:6px">Plano del salón</h2>
+      <p class="soft" style="margin:0 0 12px">Dibujá cada sucursal como es de verdad: forma, vidrieras, vereda o patio, pisos, mesas y escaleras. Cuando lo guardás, el mostrador ve las mesas en 3D y cada una se pinta si pidió, llamó a la moza o pidió la cuenta. Usá los mismos números que tienen los QR de las mesas.</p>
+      <div class="seg" id="sl-suc"></div>
+      <div class="sl-bar"><p class="sl-st" id="sl-st" role="status"></p><button class="pri" id="sl-save">Guardar el plano</button><button id="sl-del" hidden>Borrar el plano</button></div>
+      <div class="salg">
+        <div class="sale">
+          <div class="slfl" id="sl-fl"></div>
+          <svg id="sl-svg" role="application" aria-label="Plano del salón visto desde arriba: tocá y arrastrá para mover"></svg>
+          <div class="sadd"><b>Agregar mesa</b><button data-sadd="r">Redonda · 2</button><button data-sadd="s">Cuadrada · 4</button><button data-sadd="b">Larga · 6</button><button data-sadd="w">Contra la pared · 2</button></div>
+          <div class="sadd"><b>Agregar elemento</b><button data-sitem="wall">Pared</button><button data-sitem="col">Columna</button><button data-sitem="stairs">Escalera</button><button data-sitem="plant">Planta</button></div>
+        </div>
+        <div class="salp">
+          <div id="sl-sel" class="slbox"></div>
+          <div class="splano" id="sl-box"><canvas id="sl-3d" aria-label="Vista 3D del salón"></canvas><div class="pload" id="sl-load">Cargando la vista 3D…</div></div>
+          <p class="soft" style="margin:0;font-size:14px">Así lo va a ver el mostrador. Arrastrá para girar.</p>
+        </div>
+      </div>
+      <details class="slform" open><summary>Forma del salón</summary>
+        <div class="slgrid">
+          <div><label class="fl" for="sl-w">Ancho: <span id="sl-wv"></span> m</label><input type="range" id="sl-w" min="12" max="36" step="1"><label class="fl" for="sl-d">Fondo: <span id="sl-dv"></span> m</label><input type="range" id="sl-d" min="8" max="26" step="1"></div>
+          <div><p class="fl">Esquina recortada (salón en L)</p><div class="seg" id="sl-cut"></div><div id="sl-cutx"></div></div>
+          <div><p class="fl">Vidrieras</p><div class="seg" id="sl-gl"></div><p class="soft" style="margin:6px 0 0;font-size:13px">Un local en esquina tiene dos.</p></div>
+          <div><p class="fl">Parte de afuera</p><div class="seg" id="sl-out"></div><div id="sl-outx"></div></div>
+        </div>
+        <button id="sl-reset">Empezar de nuevo con mis mesas</button>
+      </details>
+    </section>
 
     <section id="p-promo" hidden>
       <div class="row" style="justify-content:space-between"><h2>Promos</h2><p class="soft" style="margin:0">Se ven arriba de la carta, en las sucursales que elijas.</p></div>
@@ -236,6 +297,7 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
 
 <script src="../vendor/supabase.js"></script>
 <script src="../vendor/qrcode.js"></script>
+<script src="salon.js"></script>
 <script>
 {
 const SB_URL='https://xgawrnhjuuzzaqsiujdb.supabase.co',SB_KEY='sb_publishable_v9qKPRFt9jINLdcuxBgMPA_oI2txgEz';
@@ -295,8 +357,8 @@ async function loadNeg(){
 
 /* ---------- Pestañas ---------- */
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;
- document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));['hoy','carta','promo','cli','suc','reg'].forEach(k=>$('#p-'+k).hidden=k!==tab);renderTab()});
-function renderTab(){if(!D)return;if(tab==='hoy')loadHoy();if(tab==='carta')renderCarta();if(tab==='suc')renderSuc();if(tab==='cli')loadCli();if(tab==='promo')renderPromos();if(tab==='reg')loadReg()}
+ document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));['hoy','carta','promo','cli','suc','sal','reg'].forEach(k=>$('#p-'+k).hidden=k!==tab);renderTab()});
+function renderTab(){if(!D)return;if(tab==='hoy')loadHoy();if(tab==='carta')renderCarta();if(tab==='suc')renderSuc();if(tab==='cli')loadCli();if(tab==='promo')renderPromos();if(tab==='reg')loadReg();if(tab==='sal'&&window.PanSalon)PanSalon.render({sucursales:()=>D.sucursales||[],rpc,toast})}
 
 /* ---------- Hoy ---------- */
 const hoyStr=()=>new Date(Date.now()-3*3600e3).toISOString().slice(0,10);

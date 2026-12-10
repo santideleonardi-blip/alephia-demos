@@ -1574,7 +1574,7 @@ function salDefault(suc){const t=[],X=[-9.6,-5.8,-2,1.8,5.6,9.4];X.forEach((x,i)
 function salNorm(L){L=JSON.parse(JSON.stringify(L));if(!L.floors)L.floors=[{tables:L.tables||[],items:[]}];delete L.tables;L.cut=L.cut||{c:null,w:7,d:5};L.glass=L.glass||['s'];L.out=L.out||{k:null,side:'s',d:4};L.floors.forEach(f=>{f.tables=f.tables||[];f.items=f.items||[]});return L}
 function salOf(suc){const c=((S&&S.cfg)||{}).salon||{};return salNorm(c[suc]||salDefault(suc))}
 function salAll(L){return L.floors.flatMap(f=>f.tables)}
-function salNums(suc){return salAll(salOf(suc)).map(t=>t.n).sort((a,b)=>a-b)}
+function salNums(suc){if(S&&S.mesasR){const c=((S.cfg||{}).salon||{})[suc],a=c?salAll(salNorm(c)).map(t=>t.n):[];return [...new Set([...S.mesasR,...a])].sort((x,y)=>x-y)}return salAll(salOf(suc)).map(t=>t.n).sort((a,b)=>a-b)}
 function stOf(suc,n){const O=S.orders.filter(o=>o.suc===suc&&o.mesa===n&&!o.paid),c=S.calls.find(x=>!x.done&&x.suc===suc&&x.mesa===n),b=S.bills.find(x=>!x.done&&x.suc===suc&&x.mesa===n);return b?4:c?3:O.some(o=>o.status===0)?2:O.length?1:0}
 function salChairs(k){return k==='w'?[[-.42,.85],[.42,.85]]:k==='r'?[[-1.15,0],[1.15,0]]:k==='s'?[[-1.2,0],[1.2,0],[0,-1.2],[0,1.2]]:[[-1.2,-1.15],[0,-1.15],[1.2,-1.15],[-1.2,1.15],[0,1.15],[1.2,1.15]]}
 function salEdges(L){const W=L.w/2,D=L.d/2,c=L.cut.c,cw=Math.min(L.cut.w,L.w-4),cd=Math.min(L.cut.d,L.d-4),K=['nw','ne','se','sw'],P=[[-W,-D],[W,-D],[W,D],[-W,D]],Q=[];
@@ -1772,7 +1772,7 @@ function realMApply(d){const suc=d.sucursal.slug;
  BIZ=BIZS=esc(d.negocio.nombre);$('#biz-n').textContent=d.negocio.nombre;$('#biz-s').textContent='Mostrador · '+d.sucursal.nombre;document.title='Mostrador · '+d.negocio.nombre;
  Object.keys(SUC).forEach(k=>delete SUC[k]);SUC[suc]=esc(d.sucursal.nombre);filter=suc;panel='mostrador-'+suc;auth[panel]=true;
  realCarta(d.carta);S.out={[suc]:d.carta.agotados||[]};
- S.perm={[suc]:{make:false,del:'no'}};S.cfg.salon=d.sucursal.salon?{[suc]:d.sucursal.salon}:{};
+ S.perm={[suc]:{make:false,del:'no'}};S.cfg.salon=d.sucursal.salon?{[suc]:d.sucursal.salon}:{};S.cfg.p3=!!d.sucursal.salon;S.mesasR=(d.mesas||[]).map(Number).filter(n=>Number.isInteger(n));
  S.orders=d.pedidos.map(p=>{p.items.forEach(x=>{if(!P[x.c])P[x.c]={n:esc(x.n),p:x.p}});const t=Date.parse(p.t);
   return {id:p.id,suc,mesa:p.mesa,items:p.items.map(x=>{const it={id:x.c,q:x.q,p:x.p};if(x.o)it.op=x.o;return it}),note:p.nota||'',status:p.estado,paid:p.pagado||p.cancelado,pm:p.medio||undefined,t,prep:p.estado>=1?t:undefined,done:p.estado===3?t:null,conf:p.confirmado!==false,canceled:p.cancelado?{why:p.motivo||'',t}:null}});
  S.bills=d.cuentas.map(c=>({id:c.id,suc,mesa:c.mesa,method:c.medio,total:c.total,tip:c.propina,t:Date.parse(c.t),done:c.cobrada}));
