@@ -1125,7 +1125,7 @@ const ICONS={burg:'Hamburguesa',bbq:'Doble con bacon',chick:'Pollo',veg:'Veggie'
 function applyMenu(){const M=S.menu||{},E=M.edits||{},H=M.hidden||[],A=M.added||[];
  A.forEach(a=>{IMG[a.id]=a.img});
  const full=MENU0.map(c=>({c:c.c,i:c.i.map(([id,n,d,p])=>{const e=E[id]||{};return [id,e.n??n,e.d??d,e.p??p]}).concat(A.filter(a=>a.cat===c.c).map(a=>{const e=E[a.id]||{};return [a.id,e.n??a.n,e.d??a.d,e.p??a.p]}))}));
- full.forEach(c=>c.i.forEach(([id,n,d,p])=>P[id]={n,p,d}));MENU=full.map(c=>({c:c.c,i:c.i.filter(([id])=>!H.includes(id))}));return full}
+ full.forEach(c=>c.i.forEach(([id,n,d,p])=>P[id]={n,p,d}));MENU=full.map(c=>({c:c.c,i:c.i.filter(([id])=>!H.includes(id))})).filter(c=>c.i.length);if(typeof cat!=='undefined'&&cat>=MENU.length)cat=0;return full}
 function regPromos(){for(const k in (S.promos||{}))S.promos[k].forEach(x=>{P[x.id]={n:x.n,p:x.p};IMG[x.id]=x.img});(S.dpromos||[]).forEach(x=>{P[x.id]={n:x.n,p:x.p};IMG[x.id]=x.img})}
 const perm=suc=>Object.assign({make:true,del:'own'},(S.perm||{})[suc]);
 const casaPromos=()=>PROMOS.concat((S.dpromos||[]).filter(x=>!x.del).map(x=>[x.id,x.n,x.d,x.p,x.o,x.img]));
@@ -1149,7 +1149,7 @@ const mins=t=>Math.max(0,Math.round((Date.now()-t)/60000));
 const hhmm=t=>new Date(t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false});
 
 /* Cliente */
-function renderCats(){$('#cats').innerHTML=`<button class="gfc ${gfOnly?'on':''}" data-gf aria-pressed="${gfOnly}">Sin TACC</button>`+MENU.map((m,i)=>`<button role="tab" aria-selected="${!gfOnly&&i===cat}" class="${!gfOnly&&i===cat?'on':''}" data-c="${i}">${m.c}</button>`).join('')}
+function renderCats(){if(cat>=MENU.length)cat=0;$('#cats').innerHTML=`<button class="gfc ${gfOnly?'on':''}" data-gf aria-pressed="${gfOnly}">Sin TACC</button>`+MENU.map((m,i)=>`<button role="tab" aria-selected="${!gfOnly&&i===cat}" class="${!gfOnly&&i===cat?'on':''}" data-c="${i}">${m.c}</button>`).join('')}
 const pendingBill=()=>S.bills.find(b=>!b.done&&b.suc===where.suc&&b.mesa===where.mesa);
 const PCOMP={'p-combo':{clasica:1,papas:1,gaseosa:1},'p-duo':{smash:2,papasch:1},'p-pinta':{cerveza:1,aros:1},'p-chico':{clasica:1,papas:1,limonada:1}};
 const compOf=id=>PCOMP[id]||((S.dpromos||[]).find(x=>x.id===id)||Object.values(S.promos||{}).flat().find(x=>x.id===id)||{}).comp;
