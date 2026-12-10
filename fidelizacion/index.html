@@ -88,6 +88,22 @@ input,select{font:inherit;color:inherit}
 .rev span{color:var(--mut);font-weight:700;font-size:14px}
 .rev .stars{margin-left:auto;color:#f5b400;font-size:18px;letter-spacing:-1px;flex:none}
 .rev:active{transform:scale(.98)}
+a.lk,.lk{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 2px;border-top:1px solid #f0ece5}
+.lks .lk:first-child{border-top:0}
+.lks{padding:8px 18px}
+.lks.first{margin-top:-14px;position:relative;box-shadow:0 8px 22px rgba(0,0,0,.07)}
+.lk .li{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-size:20px;flex:none}
+.lk div{flex:1}.lk b{display:block;font-size:16px}.lk small{color:var(--mut);font-weight:700}
+.lk .ar{font-size:26px;color:#c9c3b8}
+.wifi{display:flex;align-items:center;gap:10px;background:#eef5ff;border-radius:14px;padding:12px 14px;margin:2px 0 10px}
+.wifi span{font-size:13px;font-weight:800;color:var(--mut)}.wifi b{flex:1;font-family:ui-monospace,monospace;font-size:16px}
+.tog{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #f0ece5;flex-wrap:wrap}
+.tog:first-of-type{border-top:0}
+.tog>label{display:flex;align-items:center;gap:10px;font-weight:800;min-width:170px;cursor:pointer}
+.tog>label input{width:20px;height:20px;accent-color:var(--ink)}
+.tog .tf{display:flex;gap:8px;flex:1;min-width:200px}
+.tog .tf input{flex:1;min-width:0;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px}
+.tog .tf[hidden]{display:none}
 .box h2{font-size:19px;font-weight:900;display:flex;align-items:center;gap:8px}
 .box .sub{color:var(--mut);font-weight:700;font-size:14px;margin-top:3px}
 .hi{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -206,7 +222,7 @@ input,select{font:inherit;color:inherit}
 .filt button{padding:8px 13px;border-radius:999px;border:1px solid #33354d;color:#c9c7d6;font-weight:800;font-size:13px}
 .filt button.on{background:#fff;color:var(--dk);border-color:#fff}
 .filt button em{font-style:normal;opacity:.6;margin-left:4px}
-.arow{display:grid;grid-template-columns:minmax(190px,1.4fr) 165px minmax(150px,1fr) 130px auto;gap:14px;align-items:center;background:#171827;border:1px solid #2a2b3d;border-radius:18px;padding:14px 16px;margin-bottom:10px}
+.arow{display:grid;grid-template-columns:minmax(190px,1.3fr) 190px minmax(150px,1fr) 120px auto;gap:14px;align-items:center;background:#171827;border:1px solid #2a2b3d;border-radius:18px;padding:14px 16px;margin-bottom:10px}
 .arow.off{opacity:.72}
 .arow .nm{display:flex;gap:12px;align-items:center}
 .arow .nm b{display:block;color:#fff}
@@ -219,6 +235,8 @@ input,select{font:inherit;color:inherit}
 .sw .t::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
 .sw.on .t{background:#16a34a}
 .sw.on .t::after{left:23px}
+.combo{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.combo>span:not(.chip){width:28px;height:28px;border-radius:9px;background:#22243a;display:grid;place-items:center;font-size:15px}
 .arow .ac{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
 .arow .ac button,.arow .ac a{font-size:13px;font-weight:800;padding:8px 10px;border-radius:10px;background:#22243a;border:1px solid #33354d;color:#fff;text-decoration:none}
 .arow .ac .pg{background:#14361f;border-color:#1f5a32;color:#86efac}
@@ -256,7 +274,7 @@ input,select{font:inherit;color:inherit}
   <div class="logo"><svg width="30" height="30" viewBox="0 0 40 40"><circle cx="20" cy="22" r="15" fill="none" stroke="#3a3c52" stroke-width="1.5"/><path d="M8 30 20 9l12 21" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="30" r="3" fill="#2DD4BF"/><circle cx="20" cy="9" r="3" fill="#FF6B4A"/><circle cx="32" cy="30" r="3" fill="#C6F432"/><circle cx="20" cy="23" r="3.2" fill="#FFB547"/></svg>aleph<b>ia</b></div>
   <div class="hero">
    <h1>Un toque con el celular y tu cliente <em>vuelve</em>.</h1>
-   <p>Un cartel con NFC y QR en el mostrador. El cliente apoya el celu o escanea, deja su reseña en Google y, si el local lo eligió, va sumando sellos o puntos.</p>
+   <p>Un cartel con NFC y QR en el mostrador. El cliente apoya el celu o escanea y le aparece lo que el local eligió: reseña en Google, Instagram, WhatsApp, el Wi-Fi y, si quiere, sus sellos o puntos.</p>
   </div>
   <div class="steps">
    <div class="step"><i>📲</i><b>Apoya o escanea</b><span>Abre la página del local, sin descargar ninguna app.</span></div>
@@ -2589,7 +2607,7 @@ var qrcode = function() {
 <script>
 (function(){
 'use strict';
-const KEY='alephia-fid-v1', ME='alephia-fid-yo';
+const KEY='alephia-fid-v2', ME='alephia-fid-yo';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'$'+Math.round(n).toLocaleString('es-AR');
@@ -2598,7 +2616,11 @@ const iso=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()
 const addDays=(n)=>{const d=today();d.setDate(d.getDate()+n);return iso(d)};
 const parseD=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const fmtD=s=>parseD(s).toLocaleDateString('es-AR',{day:'numeric',month:'short'});
-const MODOS={resena:{t:'Solo reseña',i:'⭐'},sellos:{t:'Sellos',i:'🎟️'},puntos:{t:'Puntos por compra',i:'💎'}};
+const MODOS={resena:{t:'Sin sellos ni puntos',i:'🔗'},sellos:{t:'Sellos',i:'🎟️'},puntos:{t:'Puntos por compra',i:'💎'}};
+const BTNS={google:{t:'Reseña en Google',i:'⭐'},ig:{t:'Instagram',i:'📸'},wa:{t:'WhatsApp',i:'💬'},wifi:{t:'Wi-Fi',i:'📶'}};
+const defBtn=()=>({google:{on:true},ig:{on:false,user:''},wa:{on:false,num:''},wifi:{on:false,red:'',clave:''}});
+const btnsOn=l=>Object.keys(BTNS).filter(k=>l.btn&&l.btn[k]&&l.btn[k].on);
+const comboTxt=l=>btnsOn(l).map(k=>BTNS[k].i+' '+(k==='google'?'Google':BTNS[k].t)).join(' · ')+(l.modo!=='resena'?' + '+MODOS[l.modo].i+' '+(l.modo==='sellos'?'Sellos':'Puntos'):'');
 const COLORS=['#0f9d8a','#2E6BDB','#8B5E3C','#C2185B','#E2671E','#6D4AFF','#1F2937','#15803D'];
 let toastT;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
@@ -2606,10 +2628,10 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 /* ---------- Datos ---------- */
 function seed(){
  const L=[
-  {id:'navaja',nombre:'Barbería Navaja',rubro:'Barbería',emoji:'✂️',color:'#2E6BDB',modo:'resena',activo:true,precio:25000,vence:addDays(12),pin:'1111',clave:'navaja',review:'',sellos:{meta:8,premio:'Un corte gratis'},puntos:{cada:1000,premios:[]}},
-  {id:'molienda',nombre:'Café Molienda',rubro:'Cafetería',emoji:'☕',color:'#8B5E3C',modo:'sellos',activo:true,precio:28000,vence:addDays(3),pin:'2222',clave:'molienda',review:'',sellos:{meta:8,premio:'Un café con medialuna gratis'},puntos:{cada:1000,premios:[]}},
-  {id:'ambar',nombre:'Ámbar Indumentaria',rubro:'Ropa',emoji:'👗',color:'#C2185B',modo:'puntos',activo:true,precio:32000,vence:addDays(21),pin:'3333',clave:'ambar',review:'',sellos:{meta:10,premio:'Un regalo sorpresa'},puntos:{cada:1000,premios:[{pts:50,txt:'10% de descuento'},{pts:120,txt:'Un accesorio a elección'},{pts:250,txt:'$25.000 para gastar'}]}},
-  {id:'polo',nombre:'Heladería Polo Sur',rubro:'Heladería',emoji:'🍦',color:'#0f9d8a',modo:'sellos',activo:false,precio:28000,vence:addDays(-9),pin:'4444',clave:'polo',review:'',sellos:{meta:6,premio:'Un cuarto kilo gratis'},puntos:{cada:1000,premios:[]}}
+  {id:'navaja',nombre:'Barbería Navaja',rubro:'Barbería',emoji:'✂️',color:'#2E6BDB',modo:'resena',btn:{google:{on:true},ig:{on:true,user:'barberianavaja'},wa:{on:true,num:'3515550101'},wifi:{on:false,red:'',clave:''}},destino:'pagina',destinoUrl:'',activo:true,precio:25000,vence:addDays(12),pin:'1111',clave:'navaja',review:'',sellos:{meta:8,premio:'Un corte gratis'},puntos:{cada:1000,premios:[]}},
+  {id:'molienda',nombre:'Café Molienda',rubro:'Cafetería',emoji:'☕',color:'#8B5E3C',modo:'sellos',btn:{google:{on:true},ig:{on:true,user:'cafemolienda'},wa:{on:true,num:'3515550202'},wifi:{on:true,red:'Molienda-Clientes',clave:'cafecito2026'}},destino:'pagina',destinoUrl:'',activo:true,precio:28000,vence:addDays(3),pin:'2222',clave:'molienda',review:'',sellos:{meta:8,premio:'Un café con medialuna gratis'},puntos:{cada:1000,premios:[]}},
+  {id:'ambar',nombre:'Ámbar Indumentaria',rubro:'Ropa',emoji:'👗',color:'#C2185B',modo:'puntos',btn:{google:{on:false},ig:{on:true,user:'ambar.indumentaria'},wa:{on:false,num:''},wifi:{on:false,red:'',clave:''}},destino:'pagina',destinoUrl:'',activo:true,precio:32000,vence:addDays(21),pin:'3333',clave:'ambar',review:'',sellos:{meta:10,premio:'Un regalo sorpresa'},puntos:{cada:1000,premios:[{pts:50,txt:'10% de descuento'},{pts:120,txt:'Un accesorio a elección'},{pts:250,txt:'$25.000 para gastar'}]}},
+  {id:'polo',nombre:'Heladería Polo Sur',rubro:'Heladería',emoji:'🍦',color:'#0f9d8a',modo:'sellos',btn:{google:{on:true},ig:{on:false,user:''},wa:{on:false,num:''},wifi:{on:false,red:'',clave:''}},destino:'pagina',destinoUrl:'',activo:false,precio:28000,vence:addDays(-9),pin:'4444',clave:'polo',review:'',sellos:{meta:6,premio:'Un cuarto kilo gratis'},puntos:{cada:1000,premios:[]}}
  ];
  const names=['Lucía Ferreyra','Martín Ríos','Sofi Paz','Juan Cruz Ledesma','Agus Molina','Valen Torres','Cami Ortiz','Nico Bustos','Flor Medina','Tomás Vera','Pili Sosa','Facu Romero'];
  const D={locales:L,clientes:{},ev:[],pres:{},canjes:{}};
@@ -2639,7 +2661,7 @@ function seed(){
  return D;
 }
 let D;
-function load(){try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){D=null}if(!D||!D.locales)D=seed(),save(true)}
+function load(){try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){D=null}if(!D||!D.locales)D=seed(),save(true);D.locales.forEach(l=>{if(!l.btn)l.btn=defBtn();if(!l.destino)l.destino='pagina'})}
 function save(silent){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}if(!silent)try{bc&&bc.postMessage(1)}catch(e){}}
 let bc;try{bc=new BroadcastChannel('alephia-fid')}catch(e){}
 const loc=id=>D.locales.find(l=>l.id===id);
@@ -2684,7 +2706,7 @@ function homeView(){
  $('#home-locales').innerHTML=D.locales.map(l=>`
   <div class="lcard">
    <div class="top"><div class="av" style="background:${l.color}22">${l.emoji}</div><div><h3>${esc(l.nombre)}</h3><small>${esc(l.rubro)}</small></div></div>
-   <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip ${l.modo}">${MODOS[l.modo].i} ${MODOS[l.modo].t}</span>${l.activo?'':'<span class="chip off">⏸ Pausado</span>'}</div>
+   <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">${btnsOn(l).map(k=>`<span class="chip">${BTNS[k].i} ${k==='google'?'Google':BTNS[k].t}</span>`).join('')}${l.modo!=='resena'?`<span class="chip ${l.modo}">${MODOS[l.modo].i} ${MODOS[l.modo].t}</span>`:''}${l.activo?'':'<span class="chip off">⏸ Pausado</span>'}</div>
    <div class="acts">
     <a class="main" href="#t/${l.id}">📲 Lo que ve el cliente</a>
     ${l.modo!=='resena'?`<a href="#caja/${l.id}">Caja</a>`:''}
@@ -2706,7 +2728,17 @@ function tapView(id,soft){
   h+=`<div class="box closed"><i>🙌</i><b>¡Gracias por pasar!</b><p>Esta página no está disponible por el momento.</p></div><div class="foot">Hecho por <b>Alephia</b></div>`;
   $('#tap').innerHTML=h;return;
  }
- h+=`<button class="rev" id="b-rev"><div class="g"><svg width="24" height="24" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg></div><div><b>Dejanos tu reseña</b><span>Te lleva a Google, tarda un minuto</span></div><div class="stars">★★★★★</div></button>`;
+ if(l.destino==='link'&&l.destinoUrl){
+  h+=`<div class="box closed"><i>↪️</i><b>Te llevamos a otro lado</b><p>En el cartel real, esto abre directo:</p><div class="lnk" style="margin:12px 0">${esc(l.destinoUrl)}</div><p style="font-size:13px">Lo cambia Alephia desde su panel, sin tocar el cartel.</p></div><div class="foot">Hecho por <b>Alephia</b></div>`;
+  $('#tap').innerHTML=h;return;
+ }
+ const B=l.btn||defBtn();
+ if(B.google.on)h+=`<button class="rev" id="b-rev"><div class="g"><svg width="24" height="24" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg></div><div><b>Dejanos tu reseña</b><span>Te lleva a Google, tarda un minuto</span></div><div class="stars">★★★★★</div></button>`;
+ const extra=[];
+ if(B.ig.on)extra.push(`<button class="lk" data-go="ig"><span class="li" style="background:linear-gradient(45deg,#f9a825,#e91e63,#8e24aa)">📸</span><div><b>Seguinos en Instagram</b><small>@${esc(B.ig.user)}</small></div><span class="ar">›</span></button>`);
+ if(B.wa.on)extra.push(`<button class="lk" data-go="wa"><span class="li" style="background:#25D366">💬</span><div><b>Escribinos por WhatsApp</b><small>Consultas, pedidos y reservas</small></div><span class="ar">›</span></button>`);
+ if(B.wifi.on)extra.push(`<button class="lk" data-go="wifi"><span class="li" style="background:#3b82f6">📶</span><div><b>Conectate al Wi-Fi</b><small>Red: ${esc(B.wifi.red)}</small></div><span class="ar">›</span></button><div class="wifi" id="wifi" hidden><span>Clave</span><b>${esc(B.wifi.clave)}</b><button class="btn pri sm" id="b-wcp">Copiar clave</button></div>`);
+ if(extra.length)h+=`<div class="box lks ${B.google.on?'':'first'}">${extra.join('')}</div>`;
  if(l.modo!=='resena'){
   if(!c){
    h+=`<div class="box"><h2>${l.modo==='sellos'?'🎟️ Tu tarjeta de sellos':'💎 Sumá puntos'}</h2>
@@ -2724,7 +2756,11 @@ function tapView(id,soft){
  }
  h+=`<div class="foot">Hecho por <b>Alephia</b></div>`;
  $('#tap').innerHTML=h;
- $('#b-rev').onclick=()=>{ev(id,'review');save();toast(l.review?'Abriendo Google…':'En el local real esto abre la página de reseñas de Google de '+l.nombre);if(l.review&&/^https:\/\//.test(l.review))setTimeout(()=>window.open(l.review,'_blank','noopener'),600)};
+ const br=$('#b-rev');if(br)br.onclick=()=>{ev(id,'review');save();toast(l.review?'Abriendo Google…':'En el local real esto abre la página de reseñas de Google de '+l.nombre);if(l.review&&/^https:\/\//.test(l.review))setTimeout(()=>window.open(l.review,'_blank','noopener'),600)};
+ $$('[data-go]').forEach(b=>b.onclick=()=>{const k=b.dataset.go;ev(id,k);save();
+  if(k==='wifi'){const w=$('#wifi');w.hidden=!w.hidden;return}
+  toast(k==='ig'?'En el cartel real esto abre el Instagram de '+l.nombre:'En el cartel real esto abre un chat de WhatsApp con '+l.nombre)});
+ const wc=$('#b-wcp');if(wc)wc.onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(B.wifi.clave):Promise.reject()).then(()=>toast('Clave copiada: elegí la red y pegala'),()=>toast('La clave es: '+B.wifi.clave))};
  const f=$('#f-alta');
  if(f)f.onsubmit=e=>{
   e.preventDefault();
@@ -2814,7 +2850,7 @@ function cajaRender(id){
  const row=(tel,c,fresh)=>`<div class="cl ${fresh?'fresh':''}"><div class="ini">${esc(c.nombre[0]||'?')}</div><div class="who"><b>${esc(c.nombre)}</b><small>Cel. terminado en ${tel.slice(-4)} · ${c.visitas} ${c.visitas===1?'visita':'visitas'}</small></div><div class="bal">${balTxt(c)}</div><div class="do">${l.modo==='sellos'?`<button class="btn pri sm" data-sello="${tel}">+1 sello</button>`:`<input data-tel="${tel}" inputmode="numeric" placeholder="Monto $" value="${esc(vals[tel]||'')}"><button class="btn pri sm" data-pts="${tel}">Cargar</button>`}</div>${l.modo==='puntos'?`<div class="prev" data-prev="${tel}"></div>`:''}</div>`;
  let h=`<div class="pnl"><div class="pnl-hd"><div class="av">${l.emoji}</div><div><h1>Caja</h1><small>${esc(l.nombre)} · ${l.modo==='sellos'?`Sellos (${l.sellos.meta} = ${esc(l.sellos.premio)})`:`1 punto cada ${money(l.puntos.cada)}`}</small></div><button class="btn gh sm sp" id="b-salir">Salir</button></div>`;
  if(!l.activo)h+=`<div class="paused">⏸ El servicio está pausado. Los clientes no pueden ver su tarjeta. Hablá con Alephia para reactivarlo.</div>`;
- if(l.modo==='resena'){h+=`<div class="empty">Este local tiene solo reseñas: no hay sellos ni puntos para cargar.</div></div>`;v.innerHTML=h;$('#b-salir').onclick=()=>{delete sess['caja'+id];cajaView(id)};return}
+ if(l.modo==='resena'){h+=`<div class="empty">Este local no tiene sellos ni puntos: no hay nada para cargar en la caja.</div></div>`;v.innerHTML=h;$('#b-salir').onclick=()=>{delete sess['caja'+id];cajaView(id)};return}
  if(cj.length)h+=`<div class="sec-t">🎁 Quieren canjear <span class="n">${cj.length}</span></div>`+cj.map(x=>{const c=C[x.tel]||{nombre:x.nombre};return`<div class="cl canje"><div class="ini">🎁</div><div class="who"><b>${esc(c.nombre)}</b><small>Pide: ${esc(x.premio)}</small></div><div class="do"><button class="btn gh sm" data-no="${x.tel}">No</button><button class="btn dk sm" data-si="${x.tel}">Entregar premio</button></div></div>`}).join('');
  h+=`<div class="sec-t">📲 En el local ahora <span class="n">${pres.length}</span></div>`;
  h+=pres.length?pres.map(p=>C[p.tel]?row(p.tel,C[p.tel],Date.now()-p.t<8000):'').join(''):`<div class="empty">Cuando un cliente apoya el celular o escanea el QR, aparece acá.<br>Probá abrir <a href="#t/${id}" target="_blank">la página del cliente</a> en otra pestaña.</div>`;
@@ -2852,9 +2888,9 @@ function duenoRender(id){
  const days=[];for(let i=6;i>=0;i--){const d=today();d.setDate(d.getDate()-i);const a=+d,b=a+864e5;days.push({l:d.toLocaleDateString('es-AR',{weekday:'short'}).slice(0,3),n:E.filter(e=>e.k==='scan'&&e.t>=a&&e.t<b).length})}
  const mx=Math.max(1,...days.map(d=>d.n));
  const volvieron=C.filter(([,c])=>c.visitas>1).length;
- let h=`<div class="pnl"><div class="pnl-hd"><div class="av">${l.emoji}</div><div><h1>${esc(l.nombre)}</h1><small>Panel del dueño · ${MODOS[l.modo].i} ${MODOS[l.modo].t}</small></div><button class="btn gh sm sp" id="b-salir">Salir</button></div>`;
+ let h=`<div class="pnl"><div class="pnl-hd"><div class="av">${l.emoji}</div><div><h1>${esc(l.nombre)}</h1><small>Panel del dueño · ${comboTxt(l)}</small></div><button class="btn gh sm sp" id="b-salir">Salir</button></div>`;
  if(!l.activo)h+=`<div class="paused">⏸ El servicio está pausado: tus clientes no ven la página. Hablá con Alephia para reactivarlo.</div>`;
- h+=`<div class="kpis"><div class="kpi"><b>${scans}</b><span>Toques y escaneos (30 días)</span></div><div class="kpi"><b>${revs}</b><span>Fueron a dejar reseña</span></div>`;
+ h+=`<div class="kpis"><div class="kpi"><b>${scans}</b><span>Toques y escaneos (30 días)</span></div>${(l.btn.google.on||revs)?`<div class="kpi"><b>${revs}</b><span>Fueron a dejar reseña</span></div>`:''}${['ig','wa','wifi'].filter(k=>l.btn[k].on).map(k=>`<div class="kpi"><b>${cnt(k)}</b><span>${{ig:'Fueron a Instagram',wa:'Abrieron WhatsApp',wifi:'Pidieron el Wi-Fi'}[k]}</span></div>`).join('')}`;
  if(l.modo!=='resena')h+=`<div class="kpi"><b>${C.length}</b><span>Clientes con tarjeta</span></div><div class="kpi"><b>${volvieron}</b><span>Volvieron más de una vez</span></div><div class="kpi"><b>${l.modo==='sellos'?cnt('sello'):E30.filter(e=>e.k==='puntos').reduce((a,e)=>a+e.n,0)}</b><span>${l.modo==='sellos'?'Sellos dados':'Puntos dados'}</span></div><div class="kpi"><b>${cnt('canje')}</b><span>Premios entregados</span></div>`;
  h+=`</div><div class="sec-t">Toques y escaneos de la semana</div><div class="bars">${days.map(d=>`<div style="height:${d.n/mx*100}%"><em>${d.n}</em><span>${d.l}</span></div>`).join('')}</div>`;
  if(l.modo==='sellos'){
@@ -2896,10 +2932,10 @@ function admRender(){
  const show=L.filter(l=>filt==='todos'||(filt==='pausados'?!l.activo:filt==='vencidos'?vencInfo(l).late:l.modo===filt));
  v.innerHTML=`<div class="pnl"><div class="adm-hd"><div class="logo">${$('.logo').innerHTML}</div><small>Fidelización · mis clientes</small><div class="sp"><button class="abtn amb" id="b-new">+ Nuevo cliente</button><button class="abtn" id="b-out">Salir</button></div></div>
   <div class="akpis"><div class="akpi"><b>${act.length}</b><span>Activos</span></div><div class="akpi"><b>${L.length-act.length}</b><span>Pausados</span></div><div class="akpi"><b>${money(act.reduce((a,l)=>a+(+l.precio||0),0))}</b><span>Por mes (activos)</span></div><div class="akpi ${venc.length?'warn':''}"><b>${venc.length}</b><span>Con el pago vencido</span></div></div>
-  <div class="filt">${[['todos','Todos'],['puntos','💎 Puntos'],['sellos','🎟️ Sellos'],['resena','⭐ Solo reseña'],['vencidos','Pago vencido'],['pausados','Pausados']].map(([k,t])=>`<button data-f="${k}" class="${filt===k?'on':''}">${t}<em>${n(k)}</em></button>`).join('')}</div>
+  <div class="filt">${[['todos','Todos'],['puntos','💎 Puntos'],['sellos','🎟️ Sellos'],['resena','Sin puntos'],['vencidos','Pago vencido'],['pausados','Pausados']].map(([k,t])=>`<button data-f="${k}" class="${filt===k?'on':''}">${t}<em>${n(k)}</em></button>`).join('')}</div>
   <div>${show.map(l=>{const vi=vencInfo(l),cl=Object.keys(D.clientes[l.id]||{}).length;return`<div class="arow ${l.activo?'':'off'}">
    <div class="nm"><div class="av" style="background:${l.color}">${l.emoji}</div><div><b>${esc(l.nombre)}</b><small>${esc(l.rubro)}${l.modo!=='resena'?' · '+cl+' clientes con tarjeta':''}</small></div></div>
-   <div><span class="chip ${l.modo}">${MODOS[l.modo].i} ${MODOS[l.modo].t}</span></div>
+   <div class="combo">${btnsOn(l).map(k=>`<span title="${BTNS[k].t}">${BTNS[k].i}</span>`).join('')}${l.modo!=='resena'?`<span class="chip ${l.modo}">${MODOS[l.modo].i} ${l.modo==='sellos'?'Sellos':'Puntos'}</span>`:'<span class="chip off">Sin puntos</span>'}${l.destino==='link'?'<span class="chip off" title="El cartel lleva a otro link">↪️ Link</span>':''}</div>
    <div class="pay"><b>${money(l.precio)}/mes</b><small class="${vi.c}">${vi.t}</small><small style="color:#8c8a9b;display:block">Próximo pago: ${fmtD(l.vence)}</small></div>
    <button class="sw ${l.activo?'on':''}" data-sw="${l.id}"><span class="t"></span>${l.activo?'Activo':'Pausado'}</button>
    <div class="ac"><button class="pg" data-pay="${l.id}">💵 Pagó el mes</button><button data-qr="${l.id}">QR / NFC</button><button data-ed="${l.id}">Editar</button><a href="#t/${l.id}" target="_blank">Ver</a></div>
@@ -2915,25 +2951,43 @@ function admRender(){
 }
 function modal(html){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="in">${html}</div>`;m.onclick=e=>{if(e.target===m)m.remove()};document.body.appendChild(m);return m}
 function editModal(l){
- const nu=!l;l=l||{id:'',nombre:'',rubro:'',emoji:'🏪',color:COLORS[0],modo:'resena',activo:true,precio:25000,vence:addDays(30),pin:String(1000+Math.floor(Math.random()*9000)),clave:'',review:'',sellos:{meta:8,premio:''},puntos:{cada:1000,premios:[{pts:50,txt:'10% de descuento'}]}};
+ const nu=!l;l=l||{id:'',nombre:'',rubro:'',emoji:'🏪',color:COLORS[0],modo:'resena',btn:defBtn(),destino:'pagina',destinoUrl:'',activo:true,precio:25000,vence:addDays(30),pin:String(1000+Math.floor(Math.random()*9000)),clave:'',review:'',sellos:{meta:8,premio:''},puntos:{cada:1000,premios:[{pts:50,txt:'10% de descuento'}]}};
  let col=l.color;
  const m=modal(`<h2>${nu?'Nuevo cliente':'Editar '+esc(l.nombre)}</h2><form id="f-ed">
   <div class="two"><label class="fld"><span>Negocio</span><input name="nombre" required maxlength="40" value="${esc(l.nombre)}"></label><label class="fld"><span>Rubro</span><input name="rubro" maxlength="30" value="${esc(l.rubro)}" placeholder="Ej: Cafetería"></label></div>
-  <span style="font-size:13px;font-weight:800;color:var(--mut)">¿Qué contrató?</span>
-  <div class="modes" style="margin-top:6px">${Object.entries(MODOS).map(([k,m])=>`<label><input type="radio" name="modo" value="${k}" ${l.modo===k?'checked':''}><i>${m.i}</i>${k==='resena'?'Solo reseña':'Reseña + '+(k==='sellos'?'sellos':'puntos')}</label>`).join('')}</div>
+  <span style="font-size:13px;font-weight:800;color:var(--mut)">Botones del cartel</span>
+  <div style="margin:4px 0 12px">
+   <div class="tog"><label><input type="checkbox" name="b_google" ${l.btn.google.on?'checked':''}>⭐ Reseña en Google</label><div class="tf" ${l.btn.google.on?'':'hidden'}><input name="review" type="url" value="${esc(l.review)}" placeholder="Link de reseñas: https://g.page/r/…/review"></div></div>
+   <div class="tog"><label><input type="checkbox" name="b_ig" ${l.btn.ig.on?'checked':''}>📸 Instagram</label><div class="tf" ${l.btn.ig.on?'':'hidden'}><input name="ig_user" maxlength="30" value="${esc(l.btn.ig.user)}" placeholder="usuario (sin @)"></div></div>
+   <div class="tog"><label><input type="checkbox" name="b_wa" ${l.btn.wa.on?'checked':''}>💬 WhatsApp</label><div class="tf" ${l.btn.wa.on?'':'hidden'}><input name="wa_num" inputmode="tel" maxlength="16" value="${esc(l.btn.wa.num)}" placeholder="Número, ej: 351 555 1234"></div></div>
+   <div class="tog"><label><input type="checkbox" name="b_wifi" ${l.btn.wifi.on?'checked':''}>📶 Wi-Fi</label><div class="tf" ${l.btn.wifi.on?'':'hidden'}><input name="wf_red" maxlength="32" value="${esc(l.btn.wifi.red)}" placeholder="Nombre de la red"><input name="wf_clave" maxlength="63" value="${esc(l.btn.wifi.clave)}" placeholder="Clave"></div></div>
+  </div>
+  <span style="font-size:13px;font-weight:800;color:var(--mut)">Puntos</span>
+  <div class="modes" style="margin-top:6px">${Object.entries(MODOS).map(([k,m])=>`<label><input type="radio" name="modo" value="${k}" ${l.modo===k?'checked':''}><i>${k==='resena'?'✖️':m.i}</i>${k==='resena'?'Sin puntos':k==='sellos'?'Sellos':'Puntos por compra'}</label>`).join('')}</div>
   <label class="fld" id="fs-meta" ${l.modo==='sellos'?'':'hidden'}><span>Premio de la tarjeta (el dueño lo puede cambiar)</span><input name="premio" maxlength="50" value="${esc(l.sellos.premio)}" placeholder="Ej: Un café gratis"></label>
-  <label class="fld"><span>Link de reseñas de Google del local</span><input name="review" type="url" value="${esc(l.review)}" placeholder="https://g.page/r/…/review"></label>
+  <label class="fld"><span>¿A dónde lleva el cartel?</span><select name="destino"><option value="pagina" ${l.destino!=='link'?'selected':''}>A la página del local (los botones de arriba)</option><option value="link" ${l.destino==='link'?'selected':''}>Directo a otro link</option></select></label>
+  <label class="fld" id="fs-dest" ${l.destino==='link'?'':'hidden'}><span>Link (se cambia cuando quieras, sin tocar el cartel)</span><input name="destinoUrl" type="url" value="${esc(l.destinoUrl)}" placeholder="https://…"></label>
   <div class="two"><label class="fld"><span>Mensualidad ($)</span><input name="precio" inputmode="numeric" value="${l.precio}" required></label><label class="fld"><span>Próximo pago</span><input name="vence" type="date" value="${l.vence}" required></label></div>
   <div class="two"><label class="fld"><span>PIN de la caja</span><input name="pin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" value="${esc(l.pin)}" required></label><label class="fld"><span>Contraseña del dueño</span><input name="clave" maxlength="30" value="${esc(l.clave)}" required></label></div>
   <div class="two"><label class="fld"><span>Ícono</span><input name="emoji" maxlength="4" value="${esc(l.emoji)}"></label><div><span style="display:block;font-size:13px;font-weight:800;color:var(--mut);margin-bottom:5px">Color</span><div class="cols">${COLORS.map(c=>`<button type="button" data-c="${c}" style="background:${c}" class="${c===col?'on':''}"></button>`).join('')}</div></div></div>
   <div class="mact">${nu?'':'<button type="button" class="btn gh" id="b-del" style="margin-right:auto;color:var(--bad)">Eliminar</button>'}<button type="button" class="btn gh" id="b-cn">Cancelar</button><button class="btn dk">${nu?'Crear':'Guardar'}</button></div></form>`);
  const f=$('#f-ed',m);
+ $$('.tog input[type=checkbox]',f).forEach(c=>c.onchange=()=>{c.closest('.tog').querySelector('.tf').hidden=!c.checked});
+ f.destino.onchange=()=>$('#fs-dest',f).hidden=f.destino.value!=='link';
  $$('input[name=modo]',f).forEach(r=>r.onchange=()=>$('#fs-meta',f).hidden=f.modo.value!=='sellos');
  $$('[data-c]',f).forEach(b=>b.onclick=()=>{col=b.dataset.c;$$('[data-c]',f).forEach(x=>x.classList.toggle('on',x===b))});
  $('#b-cn',m).onclick=()=>m.remove();
  const del=$('#b-del',m);if(del)del.onclick=()=>{if(del.dataset.sure){D.locales=D.locales.filter(x=>x.id!==l.id);save();m.remove();toast('Cliente eliminado');admRender()}else{del.dataset.sure=1;del.textContent='¿Seguro? Tocá de nuevo'}};
  f.onsubmit=e=>{e.preventDefault();
   const o=nu?l:loc(l.id);
+  const on=k=>f['b_'+k].checked;
+  if(!['google','ig','wa','wifi'].some(on)&&f.modo.value==='resena'&&f.destino.value!=='link'){toast('Elegí al menos un botón o los puntos');return}
+  if(on('ig')&&!f.ig_user.value.trim()){toast('Falta el usuario de Instagram');return}
+  if(on('wa')&&f.wa_num.value.replace(/\D/g,'').length<8){toast('Falta el número de WhatsApp');return}
+  if(on('wifi')&&!f.wf_red.value.trim()){toast('Falta el nombre de la red de Wi-Fi');return}
+  if(f.destino.value==='link'&&!/^https:\/\//.test(f.destinoUrl.value.trim())){toast('El link tiene que empezar con https://');return}
+  o.btn={google:{on:on('google')},ig:{on:on('ig'),user:f.ig_user.value.trim().replace(/^@/,'')},wa:{on:on('wa'),num:f.wa_num.value.replace(/\D/g,'')},wifi:{on:on('wifi'),red:f.wf_red.value.trim(),clave:f.wf_clave.value}};
+  o.destino=f.destino.value;o.destinoUrl=f.destinoUrl.value.trim();
   o.nombre=f.nombre.value.trim();o.rubro=f.rubro.value.trim();o.modo=f.modo.value;o.review=f.review.value.trim();o.precio=+f.precio.value.replace(/\D/g,'')||0;o.vence=f.vence.value;o.pin=f.pin.value;o.clave=f.clave.value;o.emoji=f.emoji.value.trim()||'🏪';o.color=col;
   if(f.premio.value.trim())o.sellos.premio=f.premio.value.trim();
   if(o.modo==='sellos'&&!o.sellos.premio)o.sellos.premio='Un regalo de la casa';
@@ -2944,7 +2998,7 @@ function editModal(l){
 function qrModal(l){
  const url=location.origin+location.pathname+'#t/'+l.id;
  let svg='';try{const q=qrcode(0,'M');q.addData(url);q.make();svg=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){svg='<p>No se pudo generar el QR</p>'}
- const m=modal(`<h2>QR y NFC · ${esc(l.nombre)}</h2><div class="qrw"><div class="q">${svg}</div><div style="flex:1;min-width:200px"><p style="font-weight:800">Este link va grabado en el sticker NFC y en el QR del cartel:</p><div class="lnk">${esc(url)}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn dk sm" id="b-cp">Copiar link</button><button class="btn gh sm" id="b-dl">Descargar QR</button><a class="btn gh sm" href="#t/${l.id}" target="_blank" style="text-decoration:none">Abrir</a></div></div></div><p class="hint" style="margin-top:14px">Para el NFC: con una app como NFC Tools, elegí “Escribir · URL” y apoyá el sticker.</p><div class="mact"><button class="btn gh" id="b-cn">Cerrar</button></div>`);
+ const m=modal(`<h2>QR y NFC · ${esc(l.nombre)}</h2><div class="qrw"><div class="q">${svg}</div><div style="flex:1;min-width:200px"><p style="font-weight:800">Este link va grabado en el sticker NFC y en el QR del cartel:</p><div class="lnk">${esc(url)}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn dk sm" id="b-cp">Copiar link</button><button class="btn gh sm" id="b-dl">Descargar QR</button><a class="btn gh sm" href="#t/${l.id}" target="_blank" style="text-decoration:none">Abrir</a></div></div></div><div class="gnote" style="background:#f6f3ee;margin-top:14px"><b>Grabar el NFC (NFC Tools):</b><br>1. Escribir → Añadir un registro → URL → pegá el link → Escribir y apoyá el sticker.<br>2. Otros → Establecer contraseña → poné tu clave de Alephia y apoyá de nuevo. Así nadie más lo puede reprogramar.<br>Si después cambiás a dónde lleva el cartel, se cambia desde este panel: el sticker no se toca.</div><div class="mact"><button class="btn gh" id="b-cn">Cerrar</button></div>`);
  $('#b-cn',m).onclick=()=>m.remove();
  $('#b-cp',m).onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(()=>toast('Link copiado'),()=>toast('Copialo a mano: '+url))};
  $('#b-dl',m).onclick=()=>{const s=$('.q svg',m);if(!s)return;const b=new Blob([s.outerHTML],{type:'image/svg+xml'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='qr-'+l.id+'.svg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
