@@ -6,6 +6,12 @@
   const v = $('#v-adm');
   const BTNS = { google: { t: 'Reseña en Google', i: '⭐' }, ig: { t: 'Instagram', i: '📸' }, wa: { t: 'WhatsApp', i: '💬' }, wifi: { t: 'Wi-Fi', i: '📶' } };
   const MODOS = { ninguno: { t: 'Sin puntos', i: '✖️' }, sellos: { t: 'Sellos', i: '🎟️' }, puntos: { t: 'Puntos', i: '💎' } };
+  // Planes que vende Alephia: al elegir uno se cargan sus valores (después se pueden tocar)
+  const PLANES = {
+    base: { t: 'Base', d: 'Directo a su reseña de Google', precio: 0 },
+    intermedio: { t: 'Intermedio', d: 'Página con botones', precio: 10000 },
+    pro: { t: 'Pro', d: '+ sellos o puntos', precio: 20000 }
+  };
   const COLORS = ['#0f9d8a', '#2E6BDB', '#8B5E3C', '#C2185B', '#E2671E', '#6D4AFF', '#1F2937', '#15803D'];
   let L = [], filt = 'todos';
 
@@ -30,14 +36,14 @@
 
   function pintar() {
     const act = L.filter(l => l.activo), venc = L.filter(l => vencInfo(l).late);
-    const n = k => k === 'todos' ? L.length : k === 'pausados' ? L.length - act.length : k === 'vencidos' ? venc.length : L.filter(l => l.modo === k).length;
-    const show = L.filter(l => filt === 'todos' || (filt === 'pausados' ? !l.activo : filt === 'vencidos' ? vencInfo(l).late : l.modo === filt));
+    const n = k => k === 'todos' ? L.length : k === 'pausados' ? L.length - act.length : k === 'vencidos' ? venc.length : L.filter(l => l.plan === k).length;
+    const show = L.filter(l => filt === 'todos' || (filt === 'pausados' ? !l.activo : filt === 'vencidos' ? vencInfo(l).late : l.plan === filt));
     v.innerHTML = `<div class="pnl"><div class="adm-hd"><div class="logo"><span>aleph<b>ia</b></span></div><small>Carteles NFC + QR · mis clientes</small><div class="sp"><button class="abtn amb" id="b-new">+ Nuevo cliente</button><button class="abtn" id="b-out">Salir</button></div></div>
      <div class="akpis"><div class="akpi"><b>${act.length}</b><span>Activos</span></div><div class="akpi"><b>${L.length - act.length}</b><span>Pausados</span></div><div class="akpi"><b>${money(act.reduce((a, l) => a + (+l.precio || 0), 0))}</b><span>Por mes (activos)</span></div><div class="akpi ${venc.length ? 'warn' : ''}"><b>${venc.length}</b><span>Con el pago vencido</span></div></div>
-     <div class="filt">${[['todos', 'Todos'], ['puntos', '💎 Puntos'], ['sellos', '🎟️ Sellos'], ['ninguno', 'Sin puntos'], ['vencidos', 'Pago vencido'], ['pausados', 'Pausados']].map(([k, t]) => `<button data-f="${k}" class="${filt === k ? 'on' : ''}">${t}<em>${n(k)}</em></button>`).join('')}</div>
+     <div class="filt">${[['todos', 'Todos'], ['base', 'Base'], ['intermedio', 'Intermedio'], ['pro', 'Pro'], ['vencidos', 'Pago vencido'], ['pausados', 'Pausados']].map(([k, t]) => `<button data-f="${k}" class="${filt === k ? 'on' : ''}">${t}<em>${n(k)}</em></button>`).join('')}</div>
      <div>${show.map(l => { const vi = vencInfo(l); return `<div class="arow ${l.activo ? '' : 'off'}">
        <div class="nm"><div class="av ${FID.img(l.logo) ? 'conlogo' : ''}" style="background:${esc(FID.colorOk(l.color))}">${FID.img(l.logo) ? `<img src="${esc(FID.img(l.logo))}" alt="">` : esc(l.emoji)}</div><div><b>${esc(l.nombre)}</b><small>${[l.rubro ? esc(l.rubro) : '', l.modo !== 'ninguno' ? l.clientes + ' con tarjeta' : '', l.duenos.length ? esc(l.duenos.join(', ')) : l.invitados.length ? 'Invitado: ' + esc(l.invitados.join(', ')) : 'Sin dueño'].filter(Boolean).join(' · ')}</small></div></div>
-       <div class="combo">${btnsOn(l).map(k => `<span title="${BTNS[k].t}">${BTNS[k].i}</span>`).join('')}<span class="chip ${l.modo === 'ninguno' ? 'off' : l.modo}">${MODOS[l.modo].i} ${MODOS[l.modo].t}</span>${l.destino === 'link' ? '<span class="chip off" title="El cartel lleva a otro link">↪️ Link</span>' : ''}</div>
+       <div class="combo"><span class="chip plan-${esc(l.plan || 'intermedio')}">${PLANES[l.plan] ? PLANES[l.plan].t : 'Intermedio'}</span>${btnsOn(l).map(k => `<span title="${BTNS[k].t}">${BTNS[k].i}</span>`).join('')}<span class="chip ${l.modo === 'ninguno' ? 'off' : l.modo}">${MODOS[l.modo].i} ${MODOS[l.modo].t}</span>${l.destino === 'link' ? '<span class="chip off" title="El cartel lleva a otro link">↪️ Link</span>' : ''}</div>
        <div class="pay"><b>${money(l.precio)}/mes</b><small class="${vi.c}">${vi.t}</small><small style="color:#8c8a9b;display:block">Próximo pago: ${fmtD(l.vence)}</small></div>
        <button class="sw ${l.activo ? 'on' : ''}" data-sw="${esc(l.id)}"><span class="t"></span>${l.activo ? 'Activo' : 'Pausado'}</button>
        <div class="ac"><button class="pg" data-pay="${esc(l.id)}">💵 Pagó el mes</button><button data-qr="${esc(l.id)}">QR / NFC</button><button data-cart="${esc(l.id)}">🖨️ Cartel</button><button data-ed="${esc(l.id)}">Editar</button><a href="${esc(linkCartel(l.slug))}" target="_blank" rel="noopener">Ver</a></div>
@@ -59,15 +65,18 @@
 
   function editar(l) {
     const nu = !l; const d = new Date(); d.setDate(d.getDate() + 30);
-    l = l || { nombre: '', rubro: '', emoji: '🏪', color: COLORS[0], modo: 'ninguno', btn: { google: { on: true }, ig: { on: false, user: '' }, wa: { on: false, num: '' }, wifi: { on: false, red: '', clave: '' } }, review: '', destino: 'pagina', destino_url: '', precio: 0, vence: d.toISOString().slice(0, 10), sellos: { premio: '' }, duenos: [], invitados: [] };
+    l = l || { plan: 'intermedio', nombre: '', rubro: '', emoji: '🏪', color: COLORS[0], modo: 'ninguno', btn: { google: { on: true }, ig: { on: false, user: '' }, wa: { on: false, num: '' }, wifi: { on: false, red: '', clave: '' } }, review: '', destino: 'pagina', destino_url: '', precio: 0, vence: d.toISOString().slice(0, 10), sellos: { premio: '' }, duenos: [], invitados: [] };
     let col = l.color; const B = l.btn;
     const m = modal(`<h2>${nu ? 'Nuevo cliente' : 'Editar ' + esc(l.nombre)}</h2><form id="f-ed" novalidate>
       <div class="two"><label class="fld"><span>Negocio</span><input name="nombre" maxlength="60" value="${esc(l.nombre)}"></label><label class="fld"><span>Rubro</span><input name="rubro" maxlength="40" value="${esc(l.rubro)}" placeholder="Ej: Barbería"></label></div>
       ${nu ? `<label class="fld"><span>Link del cartel (no se puede cambiar después)</span><input name="slug" maxlength="40" placeholder="ej: barberia-navaja"><small class="sub" id="slug-prev" style="font-size:12px"></small></label>` : `<p class="sub" style="margin:-4px 0 12px">Link: ${esc(linkCartel(l.slug))}</p>`}
+      <span class="lbl">Plan</span>
+      <div class="modes" style="margin-top:6px">${Object.entries(PLANES).map(([k, x]) => `<label><input type="radio" name="plan" value="${k}" ${(l.plan || 'intermedio') === k ? 'checked' : ''}><b style="display:block;font-size:15px">${x.t}</b><small style="font-weight:700;color:var(--mut)">${x.d}</small></label>`).join('')}</div>
+      <p class="sub" id="pl-ayuda" style="margin:-4px 0 12px;font-size:13px"></p>
       <span class="lbl">Botones del cartel</span>
       <div style="margin:4px 0 12px">
        <div class="tog"><label><input type="checkbox" name="b_google" ${B.google.on ? 'checked' : ''}>⭐ Reseña en Google</label><div class="tf" ${B.google.on ? '' : 'hidden'}><input name="review" type="url" value="${esc(l.review)}" placeholder="Link de reseñas: https://g.page/r/…/review"></div></div>
-       <div class="tog"><label><input type="checkbox" name="b_ig" ${B.ig.on ? 'checked' : ''}>📸 Instagram</label><div class="tf" ${B.ig.on ? '' : 'hidden'}><input name="ig_user" maxlength="30" value="${esc(B.ig.user)}" placeholder="usuario (sin @)"></div></div>
+       <div class="tog"><label><input type="checkbox" name="b_ig" ${B.ig.on ? 'checked' : ''}>📸 Instagram</label><div class="tf" ${B.ig.on ? '' : 'hidden'}><input name="ig_user" maxlength="120" value="${esc(B.ig.user)}" placeholder="usuario o link de Instagram"></div></div>
        <div class="tog"><label><input type="checkbox" name="b_wa" ${B.wa.on ? 'checked' : ''}>💬 WhatsApp</label><div class="tf" ${B.wa.on ? '' : 'hidden'}><input name="wa_num" inputmode="tel" maxlength="20" value="${esc(B.wa.num)}" placeholder="Número, ej: 351 555 1234"></div></div>
        <div class="tog"><label><input type="checkbox" name="b_wifi" ${B.wifi.on ? 'checked' : ''}>📶 Wi-Fi</label><div class="tf" ${B.wifi.on ? '' : 'hidden'}><input name="wf_red" maxlength="32" value="${esc(B.wifi.red)}" placeholder="Nombre de la red"><input name="wf_clave" maxlength="63" value="${esc(B.wifi.clave)}" placeholder="Clave"></div></div>
       </div>
@@ -86,6 +95,29 @@
     if (!nu) FID.editorImagenes($('#ed-imgs', m), l, () => { recargar().catch(() => {}); });
     $$('.tog input[type=checkbox]', f).forEach(c => c.onchange = () => { c.closest('.tog').querySelector('.tf').hidden = !c.checked; });
     f.destino.onchange = () => $('#fs-dest', f).hidden = f.destino.value !== 'link';
+    const ayudaPlan = () => {
+      const t = { base: 'El cartel lleva directo a su reseña de Google. Sin mensualidad.', intermedio: 'El cartel abre su página con los botones que marques.', pro: 'Su página con botones + la tarjeta de sellos o puntos y la caja.' };
+      $('#pl-ayuda', f).textContent = t[f.plan.value] + ' Al cambiar de plan el sticker sigue siendo el mismo.';
+    };
+    ayudaPlan();
+    // Al elegir un plan se cargan sus valores; todo se puede ajustar a mano después
+    $$('input[name=plan]', f).forEach(r => r.onchange = () => {
+      const k = f.plan.value;
+      f.precio.value = PLANES[k].precio || '';
+      if (k === 'base') {
+        f.b_google.checked = true; f.b_google.onchange();
+        f.destino.value = 'link'; f.destino.onchange();
+        if (!f.destino_url.value.trim() && f.review.value.trim()) f.destino_url.value = f.review.value.trim();
+        f.modo.value = 'ninguno';
+      } else {
+        f.destino.value = 'pagina'; f.destino.onchange();
+        if (k === 'intermedio') f.modo.value = 'ninguno';
+        else if (f.modo.value === 'ninguno') f.modo.value = 'sellos';
+      }
+      $$('input[name=modo]', f).forEach(x => x.checked = x.value === f.modo.value);
+      $('#fs-premio', f).hidden = f.modo.value !== 'sellos'; $('#fs-pts', f).hidden = f.modo.value !== 'puntos';
+      ayudaPlan();
+    });
     $$('input[name=modo]', f).forEach(r => r.onchange = () => { $('#fs-premio', f).hidden = f.modo.value !== 'sellos'; $('#fs-pts', f).hidden = f.modo.value !== 'puntos'; });
     $$('[data-c]', f).forEach(b => b.onclick = () => { col = b.dataset.c; $$('[data-c]', f).forEach(x => x.classList.toggle('on', x === b)); });
     if (nu) { let toc = false; f.slug.oninput = () => { toc = true; prev(); }; f.nombre.oninput = () => { if (!toc) f.slug.value = slugDe(f.nombre.value); prev(); }; const prev = () => $('#slug-prev', f).textContent = f.slug.value ? linkCartel(slugDe(f.slug.value)) : ''; }
@@ -101,10 +133,11 @@
       if (!f.nombre.value.trim()) return toast('Escribí el nombre del negocio');
       if (!['google', 'ig', 'wa', 'wifi'].some(on) && f.modo.value === 'ninguno' && f.destino.value !== 'link') return toast('Elegí al menos un botón o los puntos');
       if (on('google') && !/^https:\/\//.test(f.review.value.trim())) return toast('Pegá el link de reseñas de Google (empieza con https://)');
-      if (f.destino.value === 'link' && !/^https:\/\//.test(f.destino_url.value.trim())) return toast('El link tiene que empezar con https://');
+      if (f.plan.value === 'base' && f.destino.value === 'link' && !f.destino_url.value.trim()) f.destino_url.value = f.review.value.trim();
+      if (f.destino.value === 'link' && !/^https:\/\//.test(f.destino_url.value.trim())) return toast(f.plan.value === 'base' ? 'Pegá el link de reseñas de Google: el cartel lleva directo ahí' : 'El link tiene que empezar con https://');
       const p = {
-        nombre: f.nombre.value.trim(), rubro: f.rubro.value.trim(), emoji: f.emoji.value.trim(), color: col, modo: f.modo.value,
-        btn: { google: { on: on('google') }, ig: { on: on('ig'), user: f.ig_user.value.trim().replace(/^@/, '') }, wa: { on: on('wa'), num: f.wa_num.value }, wifi: { on: on('wifi'), red: f.wf_red.value.trim(), clave: f.wf_clave.value } },
+        plan: f.plan.value, nombre: f.nombre.value.trim(), rubro: f.rubro.value.trim(), emoji: f.emoji.value.trim(), color: col, modo: f.modo.value,
+        btn: { google: { on: on('google') }, ig: { on: on('ig'), user: f.ig_user.value.trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '').replace(/[/?#].*$/, '').replace(/^@/, '') }, wa: { on: on('wa'), num: f.wa_num.value }, wifi: { on: on('wifi'), red: f.wf_red.value.trim(), clave: f.wf_clave.value } },
         review: on('google') ? f.review.value.trim() : '', destino: f.destino.value, destino_url: f.destino.value === 'link' ? f.destino_url.value.trim() : '',
         precio: +f.precio.value.replace(/\D/g, '') || 0, vence: f.vence.value || null, sellos_premio: f.premio.value.trim(), email_dueno: f.email.value.trim()
       };

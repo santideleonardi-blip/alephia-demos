@@ -357,3 +357,8 @@ a.lk{text-decoration:none;color:inherit}
 .aj-zm{display:flex;align-items:center;gap:10px;margin:14px 0 6px}
 .aj-zm input{flex:1;accent-color:var(--c,#0E0F1A)}
 .aj-zm span{font-size:13px}
+/* Plan de cada local (panel de Alephia) */
+.chip.plan-base{background:#f1efe9;color:#5d5a66}
+.chip.plan-intermedio{background:#fff1d6;color:#8a5300}
+.chip.plan-pro{background:#FFB547;color:#1b1300}
+.modes small{display:block;font-size:11.5px;line-height:1.25;margin-top:2px}
