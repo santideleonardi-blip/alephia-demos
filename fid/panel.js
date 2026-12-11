@@ -64,11 +64,37 @@
       }
       h += `<span class="lbl" style="display:block;margin:6px 0">Topes (para que nadie sume de más)</span><div class="two">${s ? `<label class="fld"><span>1 sello cada</span><select name="horas">${[3, 6, 12, 24, 48].map(n => `<option value="${n}" ${n === l.topes.horas ? 'selected' : ''}>${n} horas</option>`).join('')}</select></label>` : `<label class="fld"><span>Máximo de puntos por carga</span><input name="maxPts" inputmode="numeric" value="${l.topes.maxPts}"></label>`}<label class="fld"><span>Cargas por día por cliente</span><select name="dia">${[1, 2, 3, 5].map(n => `<option ${n === l.topes.dia ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div><button class="btn dk">Guardar</button></form>`;
       h += `<div class="sec-t">🧾 Historial de cargas (30 días)</div><div style="overflow-x:auto"><table class="tbl"><tr><th>Cuándo</th><th>Cliente</th><th>Qué</th><th>Cargó</th></tr>${D.cargas.slice(0, 60).map(x => `<tr><td>${fecha(x.t)}</td><td><b>${esc(x.cliente)}</b></td><td>${x.tipo === 'canje' ? '🎁 ' : x.tipo === 'rechazo' ? '🚫 No fue él: ' : ''}${esc(x.det)}${x.tipo === 'puntos' ? ' · +' + x.n : ''}</td><td>${esc(x.empleado)}</td></tr>`).join('') || '<tr><td colspan="4">Todavía no hay cargas.</td></tr>'}</table></div>`;
+      h += `<div class="sec-t">👤 Clientes</div><div class="cfg"><div class="srch"><input id="cl-q" placeholder="Buscar por nombre o celular" aria-label="Buscar cliente"></div><div id="cl-res" style="margin-top:10px"></div><p class="sub" style="margin-top:8px;font-size:13px">Podés corregir el nombre o el celular, o borrar la tarjeta si el cliente lo pide. Los ${s ? 'sellos' : 'puntos'} solo se suman desde la caja.</p></div>`;
       if (D.top.length) h += `<div class="sec-t">Clientes que más vienen</div><div style="overflow-x:auto"><table class="tbl"><tr><th>Cliente</th><th>Visitas</th><th>${s ? 'Sellos' : 'Puntos'}</th><th>Última vez</th></tr>${D.top.map(c => `<tr><td><b>${esc(c.nombre)}</b></td><td>${c.visitas}</td><td>${s ? c.sellos + '/' + l.sellos.meta : c.puntos}</td><td>${c.ultima ? fecha(c.ultima, { day: 'numeric', month: 'short' }) : '—'}</td></tr>`).join('')}</table></div>`;
     }
     h += `<p class="gnote">ℹ️ Los sellos y puntos se dan por comprar, nunca por dejar reseña, y el botón de reseña lo ven todos tus clientes por igual. Así lo pide Google para que tus reseñas no se borren.<br>Los botones del cartel y a dónde lleva los cambia Alephia: escribinos si querés modificar algo.</p></div>`;
     v.innerHTML = h;
     enlazar();
+  }
+
+  let editando = null;
+  async function buscarClientes() {
+    const l = D.local, box = $('#cl-res'); if (!box) return;
+    let L;
+    try { L = await rpc('fid_dueno_clientes', { p_local: l.id, p_q: $('#cl-q').value }); } catch (e) { return toast(e.message); }
+    const s = l.modo === 'sellos';
+    box.innerHTML = L.length ? L.map(c => editando === c.id
+      ? `<div class="cl" style="border-color:var(--c)"><form class="cl-ed" data-id="${esc(c.id)}" style="width:100%" novalidate><div class="two"><label class="fld" style="margin:0"><span>Nombre</span><input name="n" maxlength="40" value="${esc(c.nombre)}"></label><label class="fld" style="margin:0"><span>Celular</span><input name="t" inputmode="tel" maxlength="20" value="${esc(c.telefono)}"></label></div><div class="mact"><button type="button" class="btn gh sm" data-borrar="${esc(c.id)}" style="margin-right:auto;color:var(--bad)">Borrar tarjeta</button><button type="button" class="btn gh sm" data-cancel>Cancelar</button><button class="btn dk sm">Guardar</button></div></form></div>`
+      : `<div class="cl"><div class="ini">${esc(c.nombre[0] || '?')}</div><div class="who"><b>${esc(c.nombre)}</b><small>${esc(c.telefono)} · ${s ? c.sellos + '/' + l.sellos.meta + ' sellos' : c.puntos + ' puntos'} · ${c.visitas} ${c.visitas === 1 ? 'visita' : 'visitas'}</small></div><button class="btn gh sm" data-editar="${esc(c.id)}">Editar</button></div>`).join('')
+      : `<div class="empty">${$('#cl-q').value ? 'No encontramos a nadie con eso.' : 'Todavía no hay clientes con tarjeta.'}</div>`;
+    box.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => { editando = b.dataset.editar; buscarClientes(); });
+    box.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => { editando = null; buscarClientes(); });
+    box.querySelectorAll('form.cl-ed').forEach(fm => fm.onsubmit = async e => {
+      e.preventDefault();
+      if (!fm.n.value.trim()) return toast('Escribí el nombre');
+      if (fm.t.value.replace(/\D/g, '').length < 8) return toast('Revisá el número de celular');
+      try { await rpc('fid_dueno_cliente_editar', { p_local: l.id, p_cliente: fm.dataset.id, p_nombre: fm.n.value, p_tel: fm.t.value }); editando = null; toast('Datos guardados ✔'); buscarClientes(); }
+      catch (x) { toast(x.message); }
+    });
+    box.querySelectorAll('[data-borrar]').forEach(b => b.onclick = async () => {
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '¿Seguro? Se pierden sus ' + (s ? 'sellos' : 'puntos') + '. Tocá de nuevo'; return; }
+      try { await rpc('fid_dueno_cliente_borrar', { p_local: l.id, p_cliente: b.dataset.borrar }); editando = null; toast('Tarjeta borrada'); await cargar(); } catch (x) { toast(x.message); }
+    });
   }
 
   function enlazar() {
@@ -88,6 +114,8 @@
       if (!n) return toast('Escribí el nombre'); if (!/^\d{4}$/.test(p)) return toast('El PIN son 4 números');
       try { await rpc('fid_dueno_empleado', { p_local: l.id, p_nombre: n, p_pin: p }); toast(n + ' ya puede usar la caja con su PIN'); await cargar(); } catch (x) { toast(x.message); }
     };
+    const q = $('#cl-q');
+    if (q) { let t; q.oninput = () => { clearTimeout(t); t = setTimeout(buscarClientes, 300); }; buscarClientes(); }
     const f = $('#f-cfg'); if (!f) return;
     const bindRm = () => $$('.rm', f).forEach(b => b.onclick = () => b.parentElement.remove()); bindRm();
     const ap = $('#b-addp'); if (ap) ap.onclick = () => { $('#prems').insertAdjacentHTML('beforeend', premRow({ pts: '', txt: '' })); bindRm(); };
