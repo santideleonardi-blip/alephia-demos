@@ -1,4 +1,5 @@
--- Plan de cada local (Base / Intermedio / Pro), solo para Alephia
+-- Plan de cada local (Base / Intermedio / Pro), solo para Alephia,
+-- y el dueño ve cuándo vence su mensualidad (para el aviso de 3 días antes)
 alter table fid.locales add column if not exists plan text not null default 'intermedio'
   check (plan in ('base','intermedio','pro'));
 update fid.locales set plan = case when modo <> 'ninguno' then 'pro' when destino = 'link' and precio = 0 then 'base' else 'intermedio' end;
@@ -64,4 +65,31 @@ begin
     end if;
   end if;
   return jsonb_build_object('ok', true, 'id', v_id);
+end $$;
+
+-- El dueño recibe la mensualidad y el próximo pago (para el recordatorio)
+create or replace function public.fid_dueno(p_local uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare l fid.locales; v_desde timestamptz := now() - interval '30 days';
+begin
+  perform fid._exigir_dueno(p_local);
+  select * into l from fid.locales where id = p_local;
+  return jsonb_build_object(
+    'local', fid._publico(l) || jsonb_build_object('id', l.id, 'activo', l.activo, 'destino', l.destino, 'precio', l.precio, 'vence', l.vence,
+             'topes', jsonb_build_object('horas', l.tope_horas, 'maxPts', l.tope_max_pts, 'dia', l.tope_dia)),
+    'eventos', (select coalesce(jsonb_object_agg(tipo, n), '{}'::jsonb) from (select tipo, count(*) n from fid.eventos where local_id = l.id and t > v_desde group by tipo) x),
+    'semana', (select coalesce(jsonb_agg(jsonb_build_object('dia', d::date, 'n',
+                 (select count(*) from fid.eventos e where e.local_id = l.id and e.tipo = 'scan'
+                   and e.t >= (d at time zone 'America/Argentina/Cordoba') and e.t < ((d + interval '1 day') at time zone 'America/Argentina/Cordoba'))) order by d), '[]'::jsonb)
+               from generate_series(date_trunc('day', now() at time zone 'America/Argentina/Cordoba') - interval '6 days',
+                                    date_trunc('day', now() at time zone 'America/Argentina/Cordoba'), interval '1 day') d),
+    'clientes', (select count(*) from fid.clientes where local_id = l.id),
+    'volvieron', (select count(*) from fid.clientes where local_id = l.id and visitas > 1),
+    'dados', (select coalesce(sum(n), 0) from fid.cargas where local_id = l.id and tipo in ('sello','puntos') and t > v_desde),
+    'premios', (select count(*) from fid.cargas where local_id = l.id and tipo = 'canje' and t > v_desde),
+    'empleados', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'nombre', e.nombre) order by e.creado) from fid.empleados e where e.local_id = l.id), '[]'::jsonb),
+    'cargas', coalesce((select jsonb_agg(jsonb_build_object('t', g.t, 'cliente', g.cliente_nombre, 'cid', g.cliente_id, 'empleado', g.empleado, 'tipo', g.tipo, 'n', g.n, 'det', g.det) order by g.t desc)
+                from (select * from fid.cargas where local_id = l.id and t > v_desde order by t desc limit 300) g), '[]'::jsonb),
+    'top', coalesce((select jsonb_agg(jsonb_build_object('nombre', c.nombre, 'visitas', c.visitas, 'sellos', c.sellos, 'puntos', c.puntos, 'ultima', c.ultima) order by c.visitas desc)
+                from (select * from fid.clientes where local_id = l.id order by visitas desc limit 10) c), '[]'::jsonb));
 end $$;

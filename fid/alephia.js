@@ -26,11 +26,19 @@
   const parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   const fmtD = s => parseD(s).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
   function vencInfo(l) {
+    if (!(+l.precio)) return { c: 'ok', t: 'Sin mensualidad', libre: true };
     const dd = Math.round((parseD(l.vence) - hoy()) / 864e5);
-    if (dd < 0) return { c: 'late', t: 'Vencido hace ' + (-dd) + (dd === -1 ? ' día' : ' días'), late: true };
-    if (dd === 0) return { c: 'soon', t: 'Vence hoy' };
-    if (dd <= 5) return { c: 'soon', t: 'Vence en ' + dd + (dd === 1 ? ' día' : ' días') };
+    if (dd < 0) return { c: 'late', t: 'Vencido hace ' + (-dd) + (dd === -1 ? ' día' : ' días'), late: true, dd };
+    if (dd === 0) return { c: 'late', t: 'Vence hoy', late: true, dd };
+    if (dd <= 3) return { c: 'soon', t: 'Vence en ' + dd + (dd === 1 ? ' día' : ' días'), pronto: true, dd };
     return { c: 'ok', t: 'Al día' };
+  }
+  // WhatsApp para cobrarle (al número de WhatsApp del local, si lo tiene)
+  function waCobro(l) {
+    let n = String((l.btn && l.btn.wa && l.btn.wa.num) || '').replace(/\D/g, ''); if (n.length < 8) return '';
+    if (!n.startsWith('54')) n = '549' + n;
+    const t = `¡Hola! Te escribo de Alephia por la mensualidad del cartel de ${l.nombre}, que vence el ${fmtD(l.vence)}. ¿Cuándo te queda cómodo pagarla?`;
+    return 'https://wa.me/' + n + '?text=' + encodeURIComponent(t);
   }
   const btnsOn = l => Object.keys(BTNS).filter(k => l.btn && l.btn[k] && l.btn[k].on);
 
@@ -40,13 +48,15 @@
     const show = L.filter(l => filt === 'todos' || (filt === 'pausados' ? !l.activo : filt === 'vencidos' ? vencInfo(l).late : l.plan === filt));
     v.innerHTML = `<div class="pnl"><div class="adm-hd"><div class="logo"><span>aleph<b>ia</b></span></div><small>Carteles NFC + QR · mis clientes</small><div class="sp"><button class="abtn amb" id="b-new">+ Nuevo cliente</button><button class="abtn" id="b-out">Salir</button></div></div>
      <div class="akpis"><div class="akpi"><b>${act.length}</b><span>Activos</span></div><div class="akpi"><b>${L.length - act.length}</b><span>Pausados</span></div><div class="akpi"><b>${money(act.reduce((a, l) => a + (+l.precio || 0), 0))}</b><span>Por mes (activos)</span></div><div class="akpi ${venc.length ? 'warn' : ''}"><b>${venc.length}</b><span>Con el pago vencido</span></div></div>
+     ${(() => { const c = L.filter(l => l.activo && (vencInfo(l).late || vencInfo(l).pronto)).sort((a, b) => vencInfo(a).dd - vencInfo(b).dd);
+       return c.length ? `<div class="cobrar"><b>💸 Para cobrar</b><span class="sub2">El cartel sigue andando: no se corta solo. Escribile y, cuando pague, tocá “Pagó el mes”.</span>${c.map(l => { const vi = vencInfo(l), w = waCobro(l); return `<div class="cb"><div><b>${esc(l.nombre)}</b><small class="${vi.c}">${vi.t} · ${money(l.precio)}</small><small>${l.duenos.length ? esc(l.duenos.join(', ')) : l.invitados.length ? esc(l.invitados.join(', ')) : 'Sin email del dueño'}</small></div><div class="ac">${w ? `<a class="wa" href="${esc(w)}" target="_blank" rel="noopener">💬 Escribirle</a>` : ''}<button class="pg" data-pay="${esc(l.id)}">💵 Pagó el mes</button></div></div>`; }).join('')}</div>` : ''; })()}
      <div class="filt">${[['todos', 'Todos'], ['base', 'Base'], ['intermedio', 'Intermedio'], ['pro', 'Pro'], ['vencidos', 'Pago vencido'], ['pausados', 'Pausados']].map(([k, t]) => `<button data-f="${k}" class="${filt === k ? 'on' : ''}">${t}<em>${n(k)}</em></button>`).join('')}</div>
      <div>${show.map(l => { const vi = vencInfo(l); return `<div class="arow ${l.activo ? '' : 'off'}">
        <div class="nm"><div class="av ${FID.img(l.logo) ? 'conlogo' : ''}" style="background:${esc(FID.colorOk(l.color))}">${FID.img(l.logo) ? `<img src="${esc(FID.img(l.logo))}" alt="">` : esc(l.emoji)}</div><div><b>${esc(l.nombre)}</b><small>${[l.rubro ? esc(l.rubro) : '', l.modo !== 'ninguno' ? l.clientes + ' con tarjeta' : '', l.duenos.length ? esc(l.duenos.join(', ')) : l.invitados.length ? 'Invitado: ' + esc(l.invitados.join(', ')) : 'Sin dueño'].filter(Boolean).join(' · ')}</small></div></div>
        <div class="combo"><span class="chip plan-${esc(l.plan || 'intermedio')}">${PLANES[l.plan] ? PLANES[l.plan].t : 'Intermedio'}</span>${btnsOn(l).map(k => `<span title="${BTNS[k].t}">${BTNS[k].i}</span>`).join('')}<span class="chip ${l.modo === 'ninguno' ? 'off' : l.modo}">${MODOS[l.modo].i} ${MODOS[l.modo].t}</span>${l.destino === 'link' ? '<span class="chip off" title="El cartel lleva a otro link">↪️ Link</span>' : ''}</div>
-       <div class="pay"><b>${money(l.precio)}/mes</b><small class="${vi.c}">${vi.t}</small><small style="color:#8c8a9b;display:block">Próximo pago: ${fmtD(l.vence)}</small></div>
+       <div class="pay">${vi.libre ? '<b>Pago único</b><small class="ok">Sin mensualidad</small>' : `<b>${money(l.precio)}/mes</b><small class="${vi.c}">${vi.t}</small><small style="color:#8c8a9b;display:block">Próximo pago: ${fmtD(l.vence)}</small>`}</div>
        <button class="sw ${l.activo ? 'on' : ''}" data-sw="${esc(l.id)}"><span class="t"></span>${l.activo ? 'Activo' : 'Pausado'}</button>
-       <div class="ac"><button class="pg" data-pay="${esc(l.id)}">💵 Pagó el mes</button><button data-qr="${esc(l.id)}">QR / NFC</button><button data-cart="${esc(l.id)}">🖨️ Cartel</button><button data-ed="${esc(l.id)}">Editar</button><a href="${esc(linkCartel(l.slug))}" target="_blank" rel="noopener">Ver</a></div>
+       <div class="ac">${vi.libre ? '' : `<button class="pg" data-pay="${esc(l.id)}">💵 Pagó el mes</button>`}<button data-qr="${esc(l.id)}">QR / NFC</button><button data-cart="${esc(l.id)}">🖨️ Cartel</button><button data-ed="${esc(l.id)}">Editar</button><a href="${esc(linkCartel(l.slug))}" target="_blank" rel="noopener">Ver</a></div>
      </div>`; }).join('') || `<div class="empty" style="border-color:#33354d">${L.length ? 'No hay clientes con este filtro.' : 'Todavía no tenés clientes. Tocá “+ Nuevo cliente” para cargar el primero.'}</div>`}</div>
      <p class="note">Pausar un cliente apaga su cartel: quien apoye el celu ve “¡Gracias por pasar!”, y la caja y el dueño ven el aviso. Los sellos y puntos de sus clientes quedan guardados para cuando lo reactives.</p></div>`;
     $$('[data-f]', v).forEach(b => b.onclick = () => { filt = b.dataset.f; pintar(); });

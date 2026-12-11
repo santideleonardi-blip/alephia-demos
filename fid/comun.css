@@ -362,3 +362,16 @@ a.lk{text-decoration:none;color:inherit}
 .chip.plan-intermedio{background:#fff1d6;color:#8a5300}
 .chip.plan-pro{background:#FFB547;color:#1b1300}
 .modes small{display:block;font-size:11.5px;line-height:1.25;margin-top:2px}
+/* Mensualidad: aviso al dueño y lista para cobrar (Alephia) */
+.pago{margin:14px 0;padding:14px 16px;border-radius:16px;background:#fff8e6;border:1.5px solid #ffe2a0;color:#6b4a00;font-weight:800}
+.pago.late{background:#fff1ec;border-color:#ffc9b8;color:#9b2c12}
+.cobrar{background:#171827;border:1px solid #6b4a1a;border-radius:18px;padding:16px;margin:0 0 16px}
+.cobrar>b{display:block;color:#fff;font-size:16px}
+.cobrar .sub2{display:block;color:#9896a8;font-size:13px;font-weight:700;margin:2px 0 8px}
+.cobrar .cb{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid #2a2b3d}
+.cobrar .cb b{display:block;color:#fff}.cobrar .cb small{display:block;font-weight:800;font-size:13px;color:#9896a8}
+.cobrar .cb small.late{color:#ff8a6b}.cobrar .cb small.soon{color:var(--amb)}
+.cobrar .ac{display:flex;gap:6px;flex-wrap:wrap}
+.cobrar .ac a,.cobrar .ac button{font-size:13px;font-weight:800;padding:8px 10px;border-radius:10px;background:#22243a;border:1px solid #33354d;color:#fff;text-decoration:none}
+.cobrar .ac .pg{background:#14361f;border-color:#1f5a32;color:#86efac}
+.cobrar .ac .wa{background:#123824;border-color:#1f6b40;color:#bbf7d0}

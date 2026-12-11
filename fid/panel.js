@@ -41,6 +41,13 @@
     const dia = d => new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'short' }).slice(0, 3);
     let h = `<div class="pnl"><div class="pnl-hd"><div class="av ${FID.img(l.logo) ? 'conlogo' : ''}">${FID.img(l.logo) ? `<img src="${esc(FID.img(l.logo))}" alt="">` : esc(l.emoji)}</div><div><h1>${esc(l.nombre)}</h1><small>Panel del dueño</small></div><div class="sp" style="display:flex;gap:8px;flex-wrap:wrap">${locs.length > 1 ? `<select id="pick" class="btn gh sm">${locs.map(x => `<option value="${esc(x.id)}" ${x.id === loc.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}${conPts ? '<button class="btn gh sm" id="b-caja">Abrir la caja</button>' : ''}<button class="btn gh sm" id="b-salir">Salir</button></div></div>`;
     if (!l.activo) h += `<div class="paused">⏸ El servicio está pausado: tus clientes no ven la página. Hablá con Alephia para reactivarlo.</div>`;
+    // Recordatorio de la mensualidad: desde 3 días antes. Nunca se corta solo.
+    if (l.activo && +l.precio > 0 && l.vence) {
+      const [yy, mm, dd0] = String(l.vence).split('-').map(Number), hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+      const dd = Math.round((new Date(yy, mm - 1, dd0) - hoy) / 864e5), fe = new Date(yy, mm - 1, dd0).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' });
+      if (dd < 0) h += `<div class="pago late">💳 Tu mensualidad venció el ${fe}. Alephia se va a comunicar con vos para coordinar el pago.</div>`;
+      else if (dd <= 3) h += `<div class="pago">📅 Recordatorio: tu mensualidad de ${money(l.precio)} vence ${dd === 0 ? 'hoy' : dd === 1 ? 'mañana' : 'el ' + fe}. Así tu cartel sigue funcionando sin cortes.</div>`;
+    }
     const av = conPts ? avisos() : [];
     if (av.length) h += `<div class="sec-t">⚠️ Para revisar</div>` + av.map(x => `<div class="av2">⚠️<div>${x}</div></div>`).join('');
     h += `<div class="sec-t">🎨 Cómo se ve tu página</div><div class="cfg"><div id="imgs"></div><p class="sub" style="margin-top:10px;font-size:13px"><a href="${esc(linkCartel(l.slug))}" target="_blank" rel="noopener">Ver mi página como la ven mis clientes ↗</a></p></div>`;
