@@ -59,13 +59,13 @@
         const [W, H] = tipo === 'logo' ? [400, 400] : [1200, 600];
         const m = document.createElement('div'); m.className = 'modal aj';
         m.innerHTML = `<div class="in"><h2>${tipo === 'logo' ? 'Acomodá el logo' : 'Acomodá la portada'}</h2>
-          <p class="sub" style="margin:-8px 0 10px">Arrastrá la foto para moverla y usá la barra para acercar o alejar.</p>
-          <div class="aj-fr ${tipo}"><img alt="" draggable="false"></div>
-          <div class="aj-zm"><span>➖</span><input type="range" min="${tipo === 'logo' ? Math.min(1, Math.min(im.width, im.height) / Math.max(im.width, im.height)).toFixed(2) : 1}" max="4" step="0.01" value="1" aria-label="Zoom"><span>➕</span></div>
+          <p class="sub" style="margin:-8px 0 10px">Arrastrá la foto para moverla y usá la barra para acercar o alejar. Si la alejás del todo entra entera${tipo === 'logo' ? ' (con fondo blanco)' : ' (los costados se rellenan con la misma foto difuminada)'}.</p>
+          <div class="aj-fr ${tipo}">${tipo === 'logo' ? '' : '<img class="aj-bg" alt="" draggable="false">'}<img class="aj-im" alt="" draggable="false"></div>
+          <div class="aj-zm"><span>➖</span><input type="range" min="${(Math.min(W / im.width, H / im.height) / Math.max(W / im.width, H / im.height)).toFixed(3)}" max="4" step="0.01" value="1" aria-label="Zoom"><span>➕</span></div>
           <div class="mact"><button type="button" class="btn gh" data-x>Cancelar</button><button type="button" class="btn dk" data-ok>Guardar</button></div></div>`;
         document.body.appendChild(m);
-        const fr = m.querySelector('.aj-fr'), pic = fr.querySelector('img'), zm = m.querySelector('input');
-        pic.src = u;
+        const fr = m.querySelector('.aj-fr'), pic = fr.querySelector('.aj-im'), bg = fr.querySelector('.aj-bg'), zm = m.querySelector('input');
+        pic.src = u; if (bg) bg.src = u;
         let fw = 0, fh = 0, base = 1, s = 1, ox = 0, oy = 0;
         const dims = () => [im.width * base * s, im.height * base * s];
         const entre = (v, a, b) => Math.min(Math.max(a, b), Math.max(Math.min(a, b), v));
@@ -88,7 +88,14 @@
         m.querySelector('[data-ok]').onclick = () => {
           const k = W / fw, [w, h] = dims();
           const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
-          cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H); cx.drawImage(im, ox * k, oy * k, w * k, h * k);
+          cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H);
+          if (tipo !== 'logo') {
+            // Relleno: la misma foto, cubriendo todo, difuminada y un poco oscura
+            const r = Math.max(W / im.width, H / im.height) * 1.15, bw = im.width * r, bh = im.height * r;
+            cx.save(); cx.filter = 'blur(28px)'; cx.drawImage(im, (W - bw) / 2, (H - bh) / 2, bw, bh); cx.restore();
+            cx.fillStyle = 'rgba(0,0,0,.18)'; cx.fillRect(0, 0, W, H);
+          }
+          cx.drawImage(im, ox * k, oy * k, w * k, h * k);
           cerrar();
           const intento = q => cv.toBlob(b => { if (!b) return mal(new Error('No se pudo leer la imagen')); if (b.size > 580000 && q > .5) return intento(q - .12); ok(b); }, 'image/jpeg', q);
           intento(.85);

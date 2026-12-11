@@ -282,17 +282,17 @@ a.lk{text-decoration:none;color:inherit}
 .okbig span{display:block;font-size:14px;font-weight:700;color:var(--mut);margin:4px 0 6px}
 .av.conlogo{padding:0;overflow:hidden;background:#fff}
 .av.conlogo img{width:100%;height:100%;object-fit:cover;display:block}
-.tap-hd.foto{padding-top:150px}
+.tap-hd.foto{padding-top:calc(min(100vw, 460px) / 2 - 30px)}
 .tap-hd.foto::before{background:var(--c)}
-.tap-hd .por{position:absolute;inset:0 -16px;border-radius:0 0 34px 34px;background-size:cover;background-position:center;z-index:0}
-.tap-hd .por::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(0,0,0,.05) 20%,rgba(0,0,0,.62) 100%)}
+.tap-hd .por{position:absolute;top:0;left:-16px;right:-16px;aspect-ratio:2/1;background-size:cover;background-position:center;z-index:0}
+.tap-hd .por::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 70%,rgba(0,0,0,.18) 100%)}
 .tap-hd.foto h1{text-shadow:0 2px 8px rgba(0,0,0,.45)}
 .tap-hd.foto .av{border:3px solid #fff}
 .islot{display:flex;gap:14px;align-items:center;padding:10px 0;border-top:1px solid #f0ece5}
 .islot:first-child{border-top:0}
 .islot b{display:block}.islot small{display:block;color:var(--mut);font-weight:700;font-size:13px}
 .iprev{flex:none;width:72px;height:72px;border-radius:18px;background:#f5f2ec;display:grid;place-items:center;overflow:hidden;font-size:28px;color:var(--mut)}
-.islot.i-portada .iprev{width:128px;border-radius:14px;font-size:13px;font-weight:800}
+.islot.i-portada .iprev{width:128px;height:64px;border-radius:14px;font-size:13px;font-weight:800}
 .iprev img{width:100%;height:100%;object-fit:cover}
 .iacts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .iacts label{cursor:pointer}
@@ -353,6 +353,7 @@ a.lk{text-decoration:none;color:inherit}
 .aj-fr.logo{aspect-ratio:1/1;background:#fff;box-shadow:inset 0 0 0 1px #ddd;max-width:300px;margin:0 auto;border-radius:24px}
 .aj-fr:active{cursor:grabbing}
 .aj-fr img{position:absolute;max-width:none;pointer-events:none}
+.aj-fr .aj-bg{inset:-8%;width:116%;height:116%;object-fit:cover;filter:blur(14px) brightness(.82)}
 .aj-zm{display:flex;align-items:center;gap:10px;margin:14px 0 6px}
 .aj-zm input{flex:1;accent-color:var(--c,#0E0F1A)}
 .aj-zm span{font-size:13px}
