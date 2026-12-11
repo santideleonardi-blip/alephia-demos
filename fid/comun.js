@@ -93,5 +93,23 @@
       try { await quitarImagen(local.id, b.dataset.qx); local[b.dataset.qx] = ''; toast('Imagen quitada'); editorImagenes(box, local, alCambiar); if (alCambiar) alCambiar(); } catch (e) { toast(e.message); }
     });
   }
+  // Instalar como app
+  let instalador = null;
+  const instalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalador = e; ponerBotonApp(); });
+  window.addEventListener('appinstalled', () => { instalador = null; const b = $('#b-app'); if (b) b.remove(); toast('¡Listo! Ya la tenés como app'); });
+  function ponerBotonApp() {
+    if (instalada() || $('#b-app') || !document.body.dataset.app) return;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !instalador;
+    if (!instalador && !ios) return;
+    const b = document.createElement('button'); b.id = 'b-app'; b.className = 'b-app'; b.textContent = '📲 Instalar como app';
+    b.onclick = async () => {
+      if (instalador) { instalador.prompt(); try { await instalador.userChoice; } catch (e) {} instalador = null; b.remove(); return; }
+      toast('En iPhone: tocá Compartir (el cuadrado con la flecha) y después “Agregar a inicio”');
+    };
+    document.body.appendChild(b);
+  }
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent)) setTimeout(ponerBotonApp, 1500);
+
   window.FID = { sb, $, $$, esc, money, rpc, toast, setColor, colorOk, store, confetti, cada, fecha, linkCartel, img, editorImagenes, C };
 })();

@@ -1,0 +1,30 @@
+{
+ "name": "Alephia · Carteles",
+ "short_name": "Alephia",
+ "lang": "es",
+ "start_url": "/fid/alephia.html",
+ "scope": "/fid/alephia.html",
+ "display": "standalone",
+ "background_color": "#0E0F1A",
+ "theme_color": "#0E0F1A",
+ "icons": [
+  {
+   "src": "/fid/icons/alephia-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/fid/icons/alephia-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/fid/icons/alephia-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

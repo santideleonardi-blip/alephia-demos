@@ -1,0 +1,30 @@
+{
+ "name": "Mi local · Alephia",
+ "short_name": "Mi local",
+ "lang": "es",
+ "start_url": "/fid/panel.html",
+ "scope": "/fid/panel.html",
+ "display": "standalone",
+ "background_color": "#f6f3ee",
+ "theme_color": "#0f9d8a",
+ "icons": [
+  {
+   "src": "/fid/icons/panel-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/fid/icons/panel-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/fid/icons/panel-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

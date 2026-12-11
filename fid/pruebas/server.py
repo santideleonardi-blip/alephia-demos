@@ -55,10 +55,10 @@ class H(BaseHTTPRequestHandler):
             if not os.path.isfile(f): return self.send(404, b'no', 'text/plain')
             return self.send(200, open(f,'rb').read(), 'image/jpeg')
         if re.match(r'^/r/[a-z0-9-]+/?$', p): p = '/fid/cartel.html'
-        elif re.match(r'^/caja/[a-z0-9-]+/?$', p): p = '/fid/caja.html'
+        elif re.match(r'^/caja(/[a-z0-9-]+)?/?$', p): p = '/fid/caja.html'
         f = os.path.normpath(ROOT + p)
         if not f.startswith(ROOT) or not os.path.isfile(f): return self.send(404, b'no', 'text/plain')
-        ct = {'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml'}.get(os.path.splitext(f)[1], 'application/octet-stream')
+        ct = {'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'}.get(os.path.splitext(f)[1], 'application/octet-stream')
         self.send(200, open(f, 'rb').read(), ct)
 
     def do_DELETE(self):

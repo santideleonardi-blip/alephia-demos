@@ -161,6 +161,8 @@
     pinta();
   }
 
+  if (slug) store.set('fid-caja-ultimo', slug);
+  else { const u = store.get('fid-caja-ultimo'); if (u && /^[a-z0-9-]{3,40}$/.test(u)) { location.replace('/caja/' + u); return; } }
   if (!slug) { v.innerHTML = '<div class="login"><h1>Falta el local</h1><p>Abrí la caja desde el link que te pasó el dueño.</p></div>'; return; }
   cargar().then(() => { if (store.get(TK)) arrancar(); }).catch(e => toast(e.message));
 })();
