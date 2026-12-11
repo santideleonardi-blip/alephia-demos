@@ -40,7 +40,7 @@
        <div class="combo">${btnsOn(l).map(k => `<span title="${BTNS[k].t}">${BTNS[k].i}</span>`).join('')}<span class="chip ${l.modo === 'ninguno' ? 'off' : l.modo}">${MODOS[l.modo].i} ${MODOS[l.modo].t}</span>${l.destino === 'link' ? '<span class="chip off" title="El cartel lleva a otro link">↪️ Link</span>' : ''}</div>
        <div class="pay"><b>${money(l.precio)}/mes</b><small class="${vi.c}">${vi.t}</small><small style="color:#8c8a9b;display:block">Próximo pago: ${fmtD(l.vence)}</small></div>
        <button class="sw ${l.activo ? 'on' : ''}" data-sw="${esc(l.id)}"><span class="t"></span>${l.activo ? 'Activo' : 'Pausado'}</button>
-       <div class="ac"><button class="pg" data-pay="${esc(l.id)}">💵 Pagó el mes</button><button data-qr="${esc(l.id)}">QR / NFC</button><button data-ed="${esc(l.id)}">Editar</button><a href="${esc(linkCartel(l.slug))}" target="_blank" rel="noopener">Ver</a></div>
+       <div class="ac"><button class="pg" data-pay="${esc(l.id)}">💵 Pagó el mes</button><button data-qr="${esc(l.id)}">QR / NFC</button><button data-cart="${esc(l.id)}">🖨️ Cartel</button><button data-ed="${esc(l.id)}">Editar</button><a href="${esc(linkCartel(l.slug))}" target="_blank" rel="noopener">Ver</a></div>
      </div>`; }).join('') || `<div class="empty" style="border-color:#33354d">${L.length ? 'No hay clientes con este filtro.' : 'Todavía no tenés clientes. Tocá “+ Nuevo cliente” para cargar el primero.'}</div>`}</div>
      <p class="note">Pausar un cliente apaga su cartel: quien apoye el celu ve “¡Gracias por pasar!”, y la caja y el dueño ven el aviso. Los sellos y puntos de sus clientes quedan guardados para cuando lo reactives.</p></div>`;
     $$('[data-f]', v).forEach(b => b.onclick = () => { filt = b.dataset.f; pintar(); });
@@ -49,6 +49,7 @@
     const byId = id => L.find(x => x.id === id);
     $$('[data-ed]', v).forEach(b => b.onclick = () => editar(byId(b.dataset.ed)));
     $$('[data-qr]', v).forEach(b => b.onclick = () => qr(byId(b.dataset.qr)));
+    $$('[data-cart]', v).forEach(b => b.onclick = () => cartel(byId(b.dataset.cart)));
     $$('[data-sw]', v).forEach(b => b.onclick = async () => { const l = byId(b.dataset.sw); try { await rpc('fid_admin_activo', { p_local: l.id, p_activo: !l.activo }); toast(l.nombre + (l.activo ? ' pausado' : ' activado ✔')); await recargar(); } catch (e) { toast(e.message); } });
     $$('[data-pay]', v).forEach(b => b.onclick = async () => { const l = byId(b.dataset.pay); try { const d = await rpc('fid_admin_pago', { p_local: l.id }); toast('Pago registrado · próximo: ' + fmtD(d) + (l.activo ? '' : ' · reactivado')); await recargar(); } catch (e) { toast(e.message); } });
   }
@@ -112,6 +113,57 @@
       try { await rpc('fid_admin_guardar', { p }); m.remove(); toast(nu ? 'Cliente creado ✔' : 'Guardado ✔'); await recargar(); if (nu) qr(L.find(x => x.slug === p.slug)); }
       catch (x) { toast(x.message); b.disabled = false; }
     };
+  }
+
+  // ===== Cartel para imprimir (10x15) =====
+  const ICS = {
+    google: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
+    ig: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r=".6" fill="currentColor"/></svg>',
+    wa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M4 20l1.4-4.2A8 8 0 1 1 8.4 19z"/></svg>',
+    wifi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 9a14 14 0 0 1 19 0M5.8 12.6a9 9 0 0 1 12.4 0M9.2 16.1a4 4 0 0 1 5.6 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/></svg>'
+  };
+  const TXT = { google: 'Dejanos tu reseña en Google', ig: 'Seguinos en Instagram', wa: 'Escribinos por WhatsApp', wifi: 'Conectate al Wi-Fi' };
+  const REGALO = '<svg width="8mm" height="8mm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M2 9h20v-3H2zM12 6v15M12 6S9.5 1.5 7 3s1 3 5 3M12 6s2.5-4.5 5-3-1 3-5 3"/></svg>';
+  function sobreColor(hex) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#141414' : '#ffffff'; }
+  function cartelHTML(l, fondo) {
+    const k = FID.colorOk(l.color), kt = sobreColor(k), logo = FID.img(l.logo);
+    const on = Object.keys(TXT).filter(x => l.btn && l.btn[x] && l.btn[x].on);
+    let qrsvg = ''; try { const q = qrcode(0, 'M'); q.addData(linkCartel(l.slug)); q.make(); qrsvg = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) {}
+    const nfcCol = fondo === 'negro' ? k : FID.colorOk(k);
+    let pts = '';
+    if (l.modo === 'sellos') pts = `<b>Juntá ${l.sellos.meta} sellos</b><span>y llevate: ${esc(l.sellos.premio)}</span>`;
+    else if (l.modo === 'puntos') pts = l.puntos.tipo === 'servicios' ? '<b>Sumá puntos en cada visita</b><span>y canjealos por premios</span>' : '<b>Sumá puntos con cada compra</b><span>y canjealos por premios</span>';
+    return `<div class="cart ${fondo}" style="--k:${k};--kt:${kt}">
+      <div class="k-logo" style="color:${kt}">${logo ? `<img src="${esc(logo)}" alt="">` : esc(l.emoji || '🏪')}</div>
+      <div class="k-nom ${l.nombre.length > 18 ? 'largo' : ''}">${esc(l.nombre)}</div>
+      ${l.rubro ? `<div class="k-rub">${esc(l.rubro)}</div>` : ''}
+      <div class="k-nfc"><svg width="17mm" height="17mm" viewBox="0 0 64 64" fill="none" stroke="${nfcCol}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="10" width="24" height="44" rx="4.5" fill="${nfcCol}" fill-opacity=".12"/><path d="M29 47h6"/><path d="M49 24c3 2.5 3 13.5 0 16"/><path d="M54 19c5.5 4.5 5.5 21.5 0 26"/><path d="M15 24c-3 2.5-3 13.5 0 16"/><path d="M10 19c-5.5 4.5-5.5 21.5 0 26"/></svg></div>
+      <div class="k-t1">Apoyá tu celu acá</div><div class="k-t2">o escaneá el QR con la cámara</div>
+      <div class="k-row ${on.length ? '' : 'solo'}"><div class="k-qr">${qrsvg}</div>${on.length ? `<div class="k-lst">${on.map(x => `<div class="k-it"><span class="k-ic" style="color:${kt}">${ICS[x]}</span>${TXT[x]}</div>`).join('')}</div>` : ''}</div>
+      ${pts ? `<div class="k-pts">${REGALO}<div>${pts}</div></div>` : ''}
+      <div class="k-pie">HECHO POR <b>ALEPHIA</b></div>
+    </div>`;
+  }
+  function cartel(l) {
+    if (!l) return;
+    let fondo = 'negro';
+    const m = modal(`<h2>🖨️ Cartel de ${esc(l.nombre)}</h2><p class="sub" style="margin:-8px 0 6px">10x15 cm, listo para imprimir. Atrás del círculo punteado va el sticker NFC.</p>
+      <div class="k-op"><button data-f="negro" class="on">⬛ Fondo negro</button><button data-f="blanco">⬜ Fondo blanco</button></div>
+      <div class="k-prev" id="k-prev"></div>
+      ${!FID.img(l.logo) ? '<p class="sub" style="font-size:13px;margin-top:10px;text-align:center">Tip: si le subís el logo en “Editar”, sale en el cartel.</p>' : ''}
+      <div class="mact"><button class="btn gh" id="b-cn">Cerrar</button><button class="btn dk" id="b-imp">Imprimir o guardar PDF</button></div>`);
+    const pinta = () => { $('#k-prev', m).innerHTML = cartelHTML(l, fondo); $$('[data-f]', m).forEach(b => b.classList.toggle('on', b.dataset.f === fondo)); };
+    $$('[data-f]', m).forEach(b => b.onclick = () => { fondo = b.dataset.f; pinta(); });
+    $('#b-cn', m).onclick = () => m.remove();
+    $('#b-imp', m).onclick = async () => {
+      let imp = $('#imp'); if (!imp) { imp = document.createElement('div'); imp.id = 'imp'; document.body.appendChild(imp); }
+      imp.innerHTML = cartelHTML(l, fondo);
+      const imgs = [...imp.querySelectorAll('img')]; await Promise.all(imgs.map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      const t = document.title; document.title = 'Cartel ' + l.nombre + ' 10x15';
+      window.print(); document.title = t;
+    };
+    pinta();
   }
 
   function qr(l) {
