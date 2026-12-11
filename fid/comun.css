@@ -343,3 +343,6 @@ a.lk{text-decoration:none;color:inherit}
  body>*:not(#imp){display:none!important}
  #imp{display:block!important}
 }
+.cart .k-pie{opacity:1}
+.cart .k-marca{display:inline-flex;align-items:center;gap:1.3mm;font-family:"Space Grotesk",Nunito,sans-serif;font-weight:800;font-size:3.2mm;letter-spacing:-.01em;opacity:.85}
+.cart .k-marca svg{width:5mm;height:5mm}

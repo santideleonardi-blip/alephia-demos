@@ -125,6 +125,11 @@
   const TXT = { google: 'Dejanos tu reseña en Google', ig: 'Seguinos en Instagram', wa: 'Escribinos por WhatsApp', wifi: 'Conectate al Wi-Fi' };
   const REGALO = '<svg width="8mm" height="8mm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M2 9h20v-3H2zM12 6v15M12 6S9.5 1.5 7 3s1 3 5 3M12 6s2.5-4.5 5-3-1 3-5 3"/></svg>';
   function sobreColor(hex) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#141414' : '#ffffff'; }
+  // Loguito de Alephia para el pie del cartel
+  function marcaAlephia(fondo) {
+    const tr = fondo === 'negro' ? '#ffffff' : '#0E0F1A', aro = fondo === 'negro' ? '#5a5c70' : '#d9d2c4', ia = fondo === 'negro' ? '#FFB547' : '#B26B00';
+    return `<span class="k-marca"><svg viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="282" r="150" fill="none" stroke="${aro}" stroke-width="16"/><path d="M126 372 256 142l130 230" fill="none" stroke="${tr}" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><circle cx="126" cy="372" r="38" fill="#2DD4BF"/><circle cx="256" cy="142" r="38" fill="#FF6B4A"/><circle cx="386" cy="372" r="38" fill="#C6F432"/><circle cx="256" cy="292" r="40" fill="#FFB547"/></svg><span>aleph<b style="color:${ia}">ia</b></span></span>`;
+  }
   function cartelHTML(l, fondo) {
     const k = FID.colorOk(l.color), kt = sobreColor(k), logo = FID.img(l.logo);
     const on = Object.keys(TXT).filter(x => l.btn && l.btn[x] && l.btn[x].on);
@@ -141,7 +146,7 @@
       <div class="k-t1">Apoyá tu celu acá</div><div class="k-t2">o escaneá el QR con la cámara</div>
       <div class="k-row ${on.length ? '' : 'solo'}"><div class="k-qr">${qrsvg}</div>${on.length ? `<div class="k-lst">${on.map(x => `<div class="k-it"><span class="k-ic" style="color:${kt}">${ICS[x]}</span>${TXT[x]}</div>`).join('')}</div>` : ''}</div>
       ${pts ? `<div class="k-pts">${REGALO}<div>${pts}</div></div>` : ''}
-      <div class="k-pie">HECHO POR <b>ALEPHIA</b></div>
+      <div class="k-pie">${marcaAlephia(fondo)}</div>
     </div>`;
   }
   function cartel(l) {
