@@ -49,24 +49,56 @@
   // Imágenes del local (logo y portada) en el almacenamiento público
   const IMG_RE = /^[0-9a-f-]{36}\/(logo|portada)-[a-z0-9]{6,24}\.jpg$/;
   const img = path => IMG_RE.test(path || '') ? C.url + '/storage/v1/object/public/fid-imagenes/' + path : '';
-  function achicar(file, tipo) {
+  // Abre la imagen y deja que la persona la acomode (arrastrar + zoom) antes de guardarla
+  function ajustar(file, tipo) {
     return new Promise((ok, mal) => {
       if (!/^image\//.test(file.type)) return mal(new Error('Elegí una imagen (foto o logo)'));
       const u = URL.createObjectURL(file), im = new Image();
+      im.onerror = () => { URL.revokeObjectURL(u); mal(new Error('No se pudo abrir esa imagen')); };
       im.onload = () => {
         const [W, H] = tipo === 'logo' ? [400, 400] : [1200, 600];
-        const r = Math.max(W / im.width, H / im.height), w = im.width * r, h = im.height * r;
-        const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
-        cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H); cx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); URL.revokeObjectURL(u);
-        const intento = q => cv.toBlob(b => { if (!b) return mal(new Error('No se pudo leer la imagen')); if (b.size > 580000 && q > .5) return intento(q - .12); ok(b); }, 'image/jpeg', q);
-        intento(.85);
+        const m = document.createElement('div'); m.className = 'modal aj';
+        m.innerHTML = `<div class="in"><h2>${tipo === 'logo' ? 'Acomodá el logo' : 'Acomodá la portada'}</h2>
+          <p class="sub" style="margin:-8px 0 10px">Arrastrá la foto para moverla y usá la barra para acercar o alejar.</p>
+          <div class="aj-fr ${tipo}"><img alt="" draggable="false"></div>
+          <div class="aj-zm"><span>➖</span><input type="range" min="${tipo === 'logo' ? Math.min(1, Math.min(im.width, im.height) / Math.max(im.width, im.height)).toFixed(2) : 1}" max="4" step="0.01" value="1" aria-label="Zoom"><span>➕</span></div>
+          <div class="mact"><button type="button" class="btn gh" data-x>Cancelar</button><button type="button" class="btn dk" data-ok>Guardar</button></div></div>`;
+        document.body.appendChild(m);
+        const fr = m.querySelector('.aj-fr'), pic = fr.querySelector('img'), zm = m.querySelector('input');
+        pic.src = u;
+        let fw = 0, fh = 0, base = 1, s = 1, ox = 0, oy = 0;
+        const dims = () => [im.width * base * s, im.height * base * s];
+        const entre = (v, a, b) => Math.min(Math.max(a, b), Math.max(Math.min(a, b), v));
+        const limitar = () => { const [w, h] = dims(); ox = entre(ox, 0, fw - w); oy = entre(oy, 0, fh - h); };
+        const pintar = () => { limitar(); const [w, h] = dims(); pic.style.width = w + 'px'; pic.style.height = h + 'px'; pic.style.left = ox + 'px'; pic.style.top = oy + 'px'; };
+        const medir = () => {
+          const viejo = fw ? [(fw / 2 - ox) / dims()[0], (fh / 2 - oy) / dims()[1]] : [.5, .5];
+          fw = fr.clientWidth; fh = fr.clientHeight; base = Math.max(fw / im.width, fh / im.height);
+          const [w, h] = dims(); ox = fw / 2 - viejo[0] * w; oy = fh / 2 - viejo[1] * h; pintar();
+        };
+        medir(); window.addEventListener('resize', medir);
+        zm.oninput = () => { const cx = (fw / 2 - ox) / dims()[0], cy = (fh / 2 - oy) / dims()[1]; s = +zm.value; const [w, h] = dims(); ox = fw / 2 - cx * w; oy = fh / 2 - cy * h; pintar(); };
+        let arr = null;
+        fr.addEventListener('pointerdown', e => { arr = { x: e.clientX, y: e.clientY, ox, oy }; fr.setPointerCapture(e.pointerId); });
+        fr.addEventListener('pointermove', e => { if (!arr) return; ox = arr.ox + e.clientX - arr.x; oy = arr.oy + e.clientY - arr.y; pintar(); });
+        const soltar = () => { arr = null; }; fr.addEventListener('pointerup', soltar); fr.addEventListener('pointercancel', soltar);
+        fr.addEventListener('wheel', e => { e.preventDefault(); zm.value = Math.min(4, Math.max(+zm.min, s - e.deltaY * .002)); zm.oninput(); }, { passive: false });
+        const cerrar = () => { window.removeEventListener('resize', medir); URL.revokeObjectURL(u); m.remove(); };
+        m.querySelector('[data-x]').onclick = () => { cerrar(); mal(null); };
+        m.querySelector('[data-ok]').onclick = () => {
+          const k = W / fw, [w, h] = dims();
+          const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
+          cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H); cx.drawImage(im, ox * k, oy * k, w * k, h * k);
+          cerrar();
+          const intento = q => cv.toBlob(b => { if (!b) return mal(new Error('No se pudo leer la imagen')); if (b.size > 580000 && q > .5) return intento(q - .12); ok(b); }, 'image/jpeg', q);
+          intento(.85);
+        };
       };
-      im.onerror = () => { URL.revokeObjectURL(u); mal(new Error('No se pudo abrir esa imagen')); };
       im.src = u;
     });
   }
   async function subirImagen(localId, tipo, file) {
-    const blob = await achicar(file, tipo);
+    const blob = await ajustar(file, tipo);
     const r = [...crypto.getRandomValues(new Uint8Array(8))].map(x => (x % 36).toString(36)).join('');
     const name = localId + '/' + tipo + '-' + r + '.jpg';
     const { error } = await sb.storage.from('fid-imagenes').upload(name, blob, { contentType: 'image/jpeg', upsert: false });
@@ -86,7 +118,7 @@
     box.querySelectorAll('[data-up]').forEach(i => i.onchange = async () => {
       const f = i.files && i.files[0]; if (!f) return; const lab = i.parentElement; lab.classList.add('cargando');
       try { local[i.dataset.up] = await subirImagen(local.id, i.dataset.up, f); toast('Imagen guardada ✔'); editorImagenes(box, local, alCambiar); if (alCambiar) alCambiar(); }
-      catch (e) { toast(e.message); lab.classList.remove('cargando'); }
+      catch (e) { if (e) toast(e.message); lab.classList.remove('cargando'); i.value = ''; }
     });
     box.querySelectorAll('[data-qx]').forEach(b => b.onclick = async () => {
       if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '¿Seguro?'; return; }

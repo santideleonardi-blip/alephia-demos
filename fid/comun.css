@@ -346,3 +346,13 @@ a.lk{text-decoration:none;color:inherit}
 .cart .k-pie{opacity:1}
 .cart .k-marca{display:inline-flex;align-items:center;gap:1.3mm;font-family:"Space Grotesk",Nunito,sans-serif;font-weight:800;font-size:3.2mm;letter-spacing:-.01em;opacity:.85}
 .cart .k-marca svg{width:5mm;height:5mm}
+
+/* Ajustar imagen antes de subir */
+.modal.aj{z-index:80}
+.aj-fr{position:relative;overflow:hidden;border-radius:16px;background:#eee;touch-action:none;cursor:grab;user-select:none;aspect-ratio:2/1;width:100%}
+.aj-fr.logo{aspect-ratio:1/1;background:#fff;box-shadow:inset 0 0 0 1px #ddd;max-width:300px;margin:0 auto;border-radius:24px}
+.aj-fr:active{cursor:grabbing}
+.aj-fr img{position:absolute;max-width:none;pointer-events:none}
+.aj-zm{display:flex;align-items:center;gap:10px;margin:14px 0 6px}
+.aj-zm input{flex:1;accent-color:var(--c,#0E0F1A)}
+.aj-zm span{font-size:13px}
