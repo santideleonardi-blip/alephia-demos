@@ -15,59 +15,161 @@
   const COLORS = ['#0f9d8a', '#2E6BDB', '#8B5E3C', '#C2185B', '#E2671E', '#6D4AFF', '#1F2937', '#15803D'];
   let L = [], filt = 'todos';
 
+  let P = { sistemas: [], clientes: [] }, tab = FID.store.get('adm-tab') || 'resumen';
+
   A.iniciar(async u => {
-    try { L = await rpc('fid_admin'); }
+    try { [L, P] = await Promise.all([rpc('fid_admin'), rpc('adm_panel')]); }
     catch (e) { $('#none-mail').textContent = u.email; return A.show('v-none'); }
     A.show('v-adm'); pintar();
   });
-  async function recargar() { L = await rpc('fid_admin'); pintar(); }
+  async function recargar() { [L, P] = await Promise.all([rpc('fid_admin'), rpc('adm_panel')]); pintar(); }
 
   const hoy = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
   const parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   const fmtD = s => parseD(s).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
   function vencInfo(l) {
     if (!(+l.precio)) return { c: 'ok', t: 'Sin mensualidad', libre: true };
+    if (!l.vence) return { c: 'soon', t: 'Sin fecha de pago' };
     const dd = Math.round((parseD(l.vence) - hoy()) / 864e5);
     if (dd < 0) return { c: 'late', t: 'Vencido hace ' + (-dd) + (dd === -1 ? ' día' : ' días'), late: true, dd };
     if (dd === 0) return { c: 'late', t: 'Vence hoy', late: true, dd };
     if (dd <= 3) return { c: 'soon', t: 'Vence en ' + dd + (dd === 1 ? ' día' : ' días'), pronto: true, dd };
     return { c: 'ok', t: 'Al día' };
   }
-  // WhatsApp para cobrarle (al número de WhatsApp del local, si lo tiene)
-  function waCobro(l) {
-    let n = String((l.btn && l.btn.wa && l.btn.wa.num) || '').replace(/\D/g, ''); if (n.length < 8) return '';
+  const sisDe = id => P.sistemas.find(x => x.id === id) || { id, nombre: id, emoji: '🧩', planes: [] };
+  const planTxt = c => sisDe(c.sistema).planes.length ? (c.plan || 'Sin plan') : 'Sistema completo';
+  // WhatsApp para cobrarle, con el mensaje armado
+  function waCobro(c) {
+    let n = String(c.whatsapp || '').replace(/\D/g, ''); if (n.length < 8) return '';
     if (!n.startsWith('54')) n = '549' + n;
-    const t = `¡Hola! Te escribo de Alephia por la mensualidad del cartel de ${l.nombre}, que vence el ${fmtD(l.vence)}. ¿Cuándo te queda cómodo pagarla?`;
+    const t = `¡Hola! Te escribo de Alephia por la mensualidad de ${sisDe(c.sistema).nombre} (${c.nombre})${c.vence ? ', que vence el ' + fmtD(c.vence) : ''}. ¿Cuándo te queda cómodo pagarla?`;
     return 'https://wa.me/' + n + '?text=' + encodeURIComponent(t);
   }
+  const waLink = n => { n = String(n || '').replace(/\D/g, ''); if (n.length < 8) return ''; if (!n.startsWith('54')) n = '549' + n; return 'https://wa.me/' + n; };
   const btnsOn = l => Object.keys(BTNS).filter(k => l.btn && l.btn[k] && l.btn[k].on);
+  const cobrar = () => P.clientes.filter(c => c.activo && (vencInfo(c).late || vencInfo(c).pronto)).sort((a, b) => vencInfo(a).dd - vencInfo(b).dd);
 
   function pintar() {
+    if (tab !== 'resumen' && !P.sistemas.some(x => x.id === tab)) tab = 'resumen';
+    const pc = cobrar();
+    const nCli = id => P.clientes.filter(c => c.sistema === id).length;
+    let h = `<div class="pnl"><div class="adm-hd"><div class="logo"><span>aleph<b>ia</b></span></div><small>Mis sistemas y clientes</small><div class="sp"><button class="abtn" id="b-out">Salir</button></div></div>
+      <nav class="tabs"><button data-tab="resumen" class="${tab === 'resumen' ? 'on' : ''}">📊 Resumen${pc.length ? `<em class="warn">${pc.length}</em>` : ''}</button>${P.sistemas.map(x => `<button data-tab="${esc(x.id)}" class="${tab === x.id ? 'on' : ''}">${esc(x.emoji)} ${esc(x.nombre)}<em>${nCli(x.id)}</em></button>`).join('')}<button id="b-sis" class="nuevo">＋ Sistema</button></nav>`;
+    h += tab === 'resumen' ? vResumen(pc) : tab === 'fidelizacion' ? vFid() : vSistema(sisDe(tab));
+    v.innerHTML = h + '</div>';
+    $('#b-out').onclick = () => A.salir();
+    $$('[data-tab]', v).forEach(b => b.onclick = () => { tab = b.dataset.tab; FID.store.set('adm-tab', tab); pintar(); window.scrollTo(0, 0); });
+    $('#b-sis').onclick = () => editarSistema(null);
+    $$('[data-cpay]', v).forEach(b => b.onclick = async () => {
+      const c = P.clientes.find(x => x.id === b.dataset.cpay); if (!c) return;
+      try { const d = await rpc(c.fid ? 'fid_admin_pago' : 'adm_cliente_pago', c.fid ? { p_local: c.id } : { p_id: c.id }); toast('Pago registrado · próximo: ' + fmtD(d)); await recargar(); } catch (e) { toast(e.message); }
+    });
+    if (tab === 'fidelizacion') enlazarFid();
+    else if (tab !== 'resumen') enlazarSistema(sisDe(tab));
+    else $$('[data-ir]', v).forEach(b => b.onclick = () => { tab = b.dataset.ir; FID.store.set('adm-tab', tab); pintar(); window.scrollTo(0, 0); });
+  }
+
+  // ===== Resumen: lo que hay que cobrar y cómo va cada sistema =====
+  function vResumen(pc) {
+    const act = P.clientes.filter(c => c.activo), mes = act.reduce((a, c) => a + (+c.precio || 0), 0);
+    let h = `<div class="akpis"><div class="akpi"><b>${act.length}</b><span>Clientes activos</span></div><div class="akpi"><b>${money(mes)}</b><span>Entra por mes</span></div><div class="akpi ${pc.length ? 'warn' : ''}"><b>${pc.length}</b><span>Para cobrar</span></div></div>`;
+    h += pc.length ? `<div class="cobrar"><b>💸 Para cobrar</b><span class="sub2">Nada se corta solo. Escribile y, cuando pague, tocá “Pagó el mes”.</span>${pc.map(c => { const vi = vencInfo(c), w = waCobro(c), s = sisDe(c.sistema); return `<div class="cb"><div><b>${esc(c.nombre)}</b><small>${esc(s.emoji)} ${esc(s.nombre)} · ${esc(planTxt(c))}</small><small class="${vi.c}">${vi.t} · ${money(c.precio)}</small></div><div class="ac">${w ? `<a class="wa" href="${esc(w)}" target="_blank" rel="noopener">💬 Escribirle</a>` : ''}<button class="pg" data-cpay="${esc(c.id)}">💵 Pagó el mes</button></div></div>`; }).join('')}</div>`
+      : `<div class="cobrar ok"><b>✅ Nadie te debe</b><span class="sub2">Cuando a alguien le falten 3 días para pagar, aparece acá.</span></div>`;
+    h += `<div class="sec-h">Tus sistemas</div><div class="sgrid">${P.sistemas.map(x => {
+      const cs = P.clientes.filter(c => c.sistema === x.id), a = cs.filter(c => c.activo), deben = pc.filter(c => c.sistema === x.id).length;
+      return `<button class="scard" data-ir="${esc(x.id)}"><span class="se">${esc(x.emoji)}</span><b>${esc(x.nombre)}</b><small>${x.planes.length ? 'Planes: ' + x.planes.map(esc).join(' · ') : 'Sistema completo'}</small><span class="sn"><span><b>${a.length}</b> ${a.length === 1 ? 'cliente' : 'clientes'}</span><span><b>${money(a.reduce((t, c) => t + (+c.precio || 0), 0))}</b>/mes</span></span>${deben ? `<span class="sd">💸 ${deben} para cobrar</span>` : ''}</button>`;
+    }).join('')}</div>`;
+    return h;
+  }
+
+  // ===== Un sistema cargado a mano (solo seguimiento) =====
+  function vSistema(x) {
+    const cs = P.clientes.filter(c => c.sistema === x.id).sort((a, b) => (b.activo - a.activo) || a.nombre.localeCompare(b.nombre));
+    let h = `<div class="stit"><h2>${esc(x.emoji)} ${esc(x.nombre)}</h2><small>${x.planes.length ? 'Planes: ' + x.planes.map(esc).join(' · ') : 'Sistema completo (un solo plan)'}</small><div class="sp"><button class="abtn" id="b-esis">✏️ Editar sistema</button><button class="abtn amb" id="b-cnew">+ Nuevo cliente</button></div></div>`;
+    h += cs.map(c => { const vi = vencInfo(c), w = waLink(c.whatsapp); return `<div class="arow g ${c.activo ? '' : 'off'}">
+      <div class="nm"><div><b>${esc(c.nombre)}</b><small>${[c.whatsapp ? '📱 ' + esc(c.whatsapp) : '', c.email ? esc(c.email) : ''].filter(Boolean).join(' · ') || 'Sin contacto cargado'}</small>${c.notas ? `<small class="nota">📝 ${esc(c.notas)}</small>` : ''}</div></div>
+      <div class="combo"><span class="chip plan-c">${esc(planTxt(c))}</span>${c.activo ? '' : '<span class="chip off">Pausado</span>'}</div>
+      <div class="pay">${vi.libre ? '<b>Sin mensualidad</b>' : `<b>${money(c.precio)}/mes</b><small class="${vi.c}">${vi.t}</small>${c.vence ? `<small style="color:#8c8a9b;display:block">Próximo pago: ${fmtD(c.vence)}</small>` : ''}`}</div>
+      <div class="ac">${vi.libre ? '' : `<button class="pg" data-cpay="${esc(c.id)}">💵 Pagó el mes</button>`}${w ? `<a href="${esc(w)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}<button data-ced="${esc(c.id)}">Editar</button></div>
+    </div>`; }).join('') || `<div class="empty" style="border-color:#33354d">Todavía no cargaste clientes de ${esc(x.nombre)}. Tocá “+ Nuevo cliente”.</div>`;
+    h += `<p class="note">Acá llevás el seguimiento: quién es cliente, cuánto paga y cuándo. Para apagar el sistema de un cliente se hace desde ese sistema.</p>`;
+    return h;
+  }
+  function enlazarSistema(x) {
+    $('#b-cnew').onclick = () => editarCliente(null, x);
+    $('#b-esis').onclick = () => editarSistema(x);
+    $$('[data-ced]', v).forEach(b => b.onclick = () => editarCliente(P.clientes.find(c => c.id === b.dataset.ced), x));
+  }
+  function editarCliente(c, x) {
+    const nu = !c; const d = new Date(); d.setMonth(d.getMonth() + 1);
+    c = c || { nombre: '', plan: x.planes[0] || '', precio: '', vence: d.toISOString().slice(0, 10), activo: true, whatsapp: '', email: '', notas: '' };
+    const m = modal(`<h2>${nu ? 'Nuevo cliente · ' + esc(x.nombre) : 'Editar ' + esc(c.nombre)}</h2><form id="f-cl" novalidate>
+      <label class="fld"><span>Cliente (negocio o persona)</span><input name="nombre" maxlength="60" value="${esc(c.nombre)}"></label>
+      ${x.planes.length ? `<label class="fld"><span>Plan</span><select name="plan">${x.planes.map(pl => `<option ${pl === c.plan ? 'selected' : ''}>${esc(pl)}</option>`).join('')}</select></label>` : '<p class="sub" style="margin:-4px 0 12px;font-size:13px">Plan: <b>Sistema completo</b></p>'}
+      <div class="two"><label class="fld"><span>Mensualidad ($)</span><input name="precio" inputmode="numeric" value="${c.precio || ''}" placeholder="0 = sin mensualidad"></label><label class="fld"><span>Próximo pago</span><input name="vence" type="date" value="${esc(c.vence || '')}"></label></div>
+      <div class="two"><label class="fld"><span>WhatsApp del dueño</span><input name="wa" inputmode="tel" maxlength="20" value="${esc(c.whatsapp)}" placeholder="351 555 1234"></label><label class="fld"><span>Email</span><input name="email" type="email" maxlength="120" value="${esc(c.email)}"></label></div>
+      <label class="fld"><span>Notas</span><textarea name="notas" maxlength="1000" rows="3" placeholder="Lo que hablaron, qué le falta, etc.">${esc(c.notas)}</textarea></label>
+      <label class="chk" style="color:var(--ink)"><input type="checkbox" name="activo" ${c.activo ? 'checked' : ''}> Cliente activo</label>
+      <div class="mact">${nu ? '' : '<button type="button" class="btn gh" id="b-cdel" style="margin-right:auto;color:var(--bad)">Eliminar</button>'}<button type="button" class="btn gh" id="b-ccn">Cancelar</button><button class="btn dk">${nu ? 'Crear' : 'Guardar'}</button></div></form>`);
+    const f = $('#f-cl', m);
+    $('#b-ccn', m).onclick = () => m.remove();
+    const del = $('#b-cdel', m);
+    if (del) del.onclick = async () => {
+      if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = '¿Seguro? Tocá de nuevo'; return; }
+      try { await rpc('adm_cliente_borrar', { p_id: c.id }); m.remove(); toast('Cliente eliminado'); await recargar(); } catch (e) { toast(e.message); }
+    };
+    f.onsubmit = async e => {
+      e.preventDefault();
+      if (!f.nombre.value.trim()) return toast('Escribí el nombre del cliente');
+      const p = { sistema: x.id, nombre: f.nombre.value.trim(), plan: f.plan ? f.plan.value : '', precio: +f.precio.value.replace(/\D/g, '') || 0, vence: f.vence.value || '', whatsapp: f.wa.value, email: f.email.value.trim(), notas: f.notas.value, activo: f.activo.checked };
+      if (!nu) p.id = c.id;
+      const b = f.querySelector('button.dk'); b.disabled = true;
+      try { await rpc('adm_cliente_guardar', { p }); m.remove(); toast(nu ? 'Cliente creado ✔' : 'Guardado ✔'); await recargar(); } catch (x2) { toast(x2.message); b.disabled = false; }
+    };
+  }
+  function editarSistema(x) {
+    const nu = !x, esFid = x && x.id === 'fidelizacion';
+    const m = modal(`<h2>${nu ? 'Nuevo sistema' : 'Editar ' + esc(x.nombre)}</h2><form id="f-sis" novalidate>
+      <div class="two" style="grid-template-columns:1fr 90px"><label class="fld"><span>Nombre</span><input name="nombre" maxlength="40" value="${esc(x ? x.nombre : '')}" placeholder="Ej: Página web"></label><label class="fld"><span>Ícono</span><input name="emoji" maxlength="4" value="${esc(x ? x.emoji : '🧩')}"></label></div>
+      ${esFid ? '<p class="sub" style="font-size:13px">Los planes de los carteles (Base, Intermedio y Pro) son fijos.</p>' : `<label class="fld"><span>Planes (separados por coma)</span><input name="planes" maxlength="200" value="${esc(x ? x.planes.join(', ') : '')}" placeholder="Vacío = Sistema completo"></label><p class="sub" style="margin:-4px 0 12px;font-size:13px">Si lo vendés como un solo sistema, dejalo vacío.</p>`}
+      <div class="mact"><button type="button" class="btn gh" id="b-scn">Cancelar</button><button class="btn dk">${nu ? 'Crear' : 'Guardar'}</button></div></form>`);
+    const f = $('#f-sis', m);
+    $('#b-scn', m).onclick = () => m.remove();
+    f.onsubmit = async e => {
+      e.preventDefault();
+      if (!f.nombre.value.trim()) return toast('Escribí el nombre del sistema');
+      const p = { nombre: f.nombre.value.trim(), emoji: f.emoji.value.trim(), planes: f.planes ? f.planes.value.split(',').map(t => t.trim()).filter(Boolean) : [] };
+      if (!nu) p.id = x.id;
+      try { const r = await rpc('adm_sistema_guardar', { p }); m.remove(); toast(nu ? 'Sistema creado ✔' : 'Guardado ✔'); if (nu) { tab = r.id; FID.store.set('adm-tab', tab); } await recargar(); } catch (x2) { toast(x2.message); }
+    };
+  }
+
+  // ===== Carteles NFC + QR =====
+  function vFid() {
     const act = L.filter(l => l.activo), venc = L.filter(l => vencInfo(l).late);
     const n = k => k === 'todos' ? L.length : k === 'pausados' ? L.length - act.length : k === 'vencidos' ? venc.length : L.filter(l => l.plan === k).length;
     const show = L.filter(l => filt === 'todos' || (filt === 'pausados' ? !l.activo : filt === 'vencidos' ? vencInfo(l).late : l.plan === filt));
-    v.innerHTML = `<div class="pnl"><div class="adm-hd"><div class="logo"><span>aleph<b>ia</b></span></div><small>Carteles NFC + QR · mis clientes</small><div class="sp"><button class="abtn amb" id="b-new">+ Nuevo cliente</button><button class="abtn" id="b-out">Salir</button></div></div>
+    const x = sisDe('fidelizacion');
+    return `<div class="stit"><h2>${esc(x.emoji)} ${esc(x.nombre)}</h2><small>Planes: Base · Intermedio · Pro</small><div class="sp"><button class="abtn amb" id="b-new">+ Nuevo cliente</button></div></div>
      <div class="akpis"><div class="akpi"><b>${act.length}</b><span>Activos</span></div><div class="akpi"><b>${L.length - act.length}</b><span>Pausados</span></div><div class="akpi"><b>${money(act.reduce((a, l) => a + (+l.precio || 0), 0))}</b><span>Por mes (activos)</span></div><div class="akpi ${venc.length ? 'warn' : ''}"><b>${venc.length}</b><span>Con el pago vencido</span></div></div>
-     ${(() => { const c = L.filter(l => l.activo && (vencInfo(l).late || vencInfo(l).pronto)).sort((a, b) => vencInfo(a).dd - vencInfo(b).dd);
-       return c.length ? `<div class="cobrar"><b>💸 Para cobrar</b><span class="sub2">El cartel sigue andando: no se corta solo. Escribile y, cuando pague, tocá “Pagó el mes”.</span>${c.map(l => { const vi = vencInfo(l), w = waCobro(l); return `<div class="cb"><div><b>${esc(l.nombre)}</b><small class="${vi.c}">${vi.t} · ${money(l.precio)}</small><small>${l.duenos.length ? esc(l.duenos.join(', ')) : l.invitados.length ? esc(l.invitados.join(', ')) : 'Sin email del dueño'}</small></div><div class="ac">${w ? `<a class="wa" href="${esc(w)}" target="_blank" rel="noopener">💬 Escribirle</a>` : ''}<button class="pg" data-pay="${esc(l.id)}">💵 Pagó el mes</button></div></div>`; }).join('')}</div>` : ''; })()}
      <div class="filt">${[['todos', 'Todos'], ['base', 'Base'], ['intermedio', 'Intermedio'], ['pro', 'Pro'], ['vencidos', 'Pago vencido'], ['pausados', 'Pausados']].map(([k, t]) => `<button data-f="${k}" class="${filt === k ? 'on' : ''}">${t}<em>${n(k)}</em></button>`).join('')}</div>
      <div>${show.map(l => { const vi = vencInfo(l); return `<div class="arow ${l.activo ? '' : 'off'}">
-       <div class="nm"><div class="av ${FID.img(l.logo) ? 'conlogo' : ''}" style="background:${esc(FID.colorOk(l.color))}">${FID.img(l.logo) ? `<img src="${esc(FID.img(l.logo))}" alt="">` : esc(l.emoji)}</div><div><b>${esc(l.nombre)}</b><small>${[l.rubro ? esc(l.rubro) : '', l.modo !== 'ninguno' ? l.clientes + ' con tarjeta' : '', l.duenos.length ? esc(l.duenos.join(', ')) : l.invitados.length ? 'Invitado: ' + esc(l.invitados.join(', ')) : 'Sin dueño'].filter(Boolean).join(' · ')}</small></div></div>
+       <div class="nm"><div class="av ${FID.img(l.logo) ? 'conlogo' : ''}" style="background:${esc(FID.colorOk(l.color))}">${FID.img(l.logo) ? `<img src="${esc(FID.img(l.logo))}" alt="">` : esc(l.emoji)}</div><div><b>${esc(l.nombre)}</b><small>${[l.rubro ? esc(l.rubro) : '', l.modo !== 'ninguno' ? l.clientes + ' con tarjeta' : '', l.duenos.length ? esc(l.duenos.join(', ')) : l.invitados.length ? 'Invitado: ' + esc(l.invitados.join(', ')) : 'Sin dueño'].filter(Boolean).join(' · ')}</small>${l.notas ? `<small class="nota">📝 ${esc(l.notas)}</small>` : ''}</div></div>
        <div class="combo"><span class="chip plan-${esc(l.plan || 'intermedio')}">${PLANES[l.plan] ? PLANES[l.plan].t : 'Intermedio'}</span>${btnsOn(l).map(k => `<span title="${BTNS[k].t}">${BTNS[k].i}</span>`).join('')}<span class="chip ${l.modo === 'ninguno' ? 'off' : l.modo}">${MODOS[l.modo].i} ${MODOS[l.modo].t}</span>${l.destino === 'link' ? '<span class="chip off" title="El cartel lleva a otro link">↪️ Link</span>' : ''}</div>
        <div class="pay">${vi.libre ? '<b>Pago único</b><small class="ok">Sin mensualidad</small>' : `<b>${money(l.precio)}/mes</b><small class="${vi.c}">${vi.t}</small><small style="color:#8c8a9b;display:block">Próximo pago: ${fmtD(l.vence)}</small>`}</div>
        <button class="sw ${l.activo ? 'on' : ''}" data-sw="${esc(l.id)}"><span class="t"></span>${l.activo ? 'Activo' : 'Pausado'}</button>
-       <div class="ac">${vi.libre ? '' : `<button class="pg" data-pay="${esc(l.id)}">💵 Pagó el mes</button>`}<button data-qr="${esc(l.id)}">QR / NFC</button><button data-cart="${esc(l.id)}">🖨️ Cartel</button><button data-ed="${esc(l.id)}">Editar</button><a href="${esc(linkCartel(l.slug))}" target="_blank" rel="noopener">Ver</a></div>
+       <div class="ac">${vi.libre ? '' : `<button class="pg" data-cpay="${esc(l.id)}">💵 Pagó el mes</button>`}<button data-qr="${esc(l.id)}">QR / NFC</button><button data-cart="${esc(l.id)}">🖨️ Cartel</button><button data-ed="${esc(l.id)}">Editar</button><a href="${esc(linkCartel(l.slug))}" target="_blank" rel="noopener">Ver</a></div>
      </div>`; }).join('') || `<div class="empty" style="border-color:#33354d">${L.length ? 'No hay clientes con este filtro.' : 'Todavía no tenés clientes. Tocá “+ Nuevo cliente” para cargar el primero.'}</div>`}</div>
-     <p class="note">Pausar un cliente apaga su cartel: quien apoye el celu ve “¡Gracias por pasar!”, y la caja y el dueño ven el aviso. Los sellos y puntos de sus clientes quedan guardados para cuando lo reactives.</p></div>`;
+     <p class="note">Pausar un cliente apaga su cartel: quien apoye el celu ve “¡Gracias por pasar!”, y la caja y el dueño ven el aviso. Los sellos y puntos de sus clientes quedan guardados para cuando lo reactives.</p>`;
+  }
+  function enlazarFid() {
     $$('[data-f]', v).forEach(b => b.onclick = () => { filt = b.dataset.f; pintar(); });
-    $('#b-out').onclick = () => A.salir();
     $('#b-new').onclick = () => editar(null);
     const byId = id => L.find(x => x.id === id);
     $$('[data-ed]', v).forEach(b => b.onclick = () => editar(byId(b.dataset.ed)));
     $$('[data-qr]', v).forEach(b => b.onclick = () => qr(byId(b.dataset.qr)));
     $$('[data-cart]', v).forEach(b => b.onclick = () => cartel(byId(b.dataset.cart)));
     $$('[data-sw]', v).forEach(b => b.onclick = async () => { const l = byId(b.dataset.sw); try { await rpc('fid_admin_activo', { p_local: l.id, p_activo: !l.activo }); toast(l.nombre + (l.activo ? ' pausado' : ' activado ✔')); await recargar(); } catch (e) { toast(e.message); } });
-    $$('[data-pay]', v).forEach(b => b.onclick = async () => { const l = byId(b.dataset.pay); try { const d = await rpc('fid_admin_pago', { p_local: l.id }); toast('Pago registrado · próximo: ' + fmtD(d) + (l.activo ? '' : ' · reactivado')); await recargar(); } catch (e) { toast(e.message); } });
   }
 
   function modal(html) { const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="in">${html}</div>`; m.onclick = e => { if (e.target === m) m.remove(); }; document.body.appendChild(m); return m; }
@@ -97,6 +199,7 @@
       <label class="fld"><span>¿A dónde lleva el cartel?</span><select name="destino"><option value="pagina" ${l.destino !== 'link' ? 'selected' : ''}>A la página del local (los botones de arriba)</option><option value="link" ${l.destino === 'link' ? 'selected' : ''}>Directo a otro link</option></select></label>
       <label class="fld" id="fs-dest" ${l.destino === 'link' ? '' : 'hidden'}><span>Link (se cambia cuando quieras, sin tocar el cartel)</span><input name="destino_url" type="url" value="${esc(l.destino_url)}" placeholder="https://…"></label>
       <div class="two"><label class="fld"><span>Mensualidad ($)</span><input name="precio" inputmode="numeric" value="${l.precio || ''}"></label><label class="fld"><span>Próximo pago</span><input name="vence" type="date" value="${esc(l.vence)}"></label></div>
+      <div class="two"><label class="fld"><span>WhatsApp del dueño (para cobrarle)</span><input name="wa_dueno" inputmode="tel" maxlength="20" value="${esc(l.wa_dueno || '')}" placeholder="351 555 1234"></label><label class="fld"><span>Notas</span><input name="notas" maxlength="1000" value="${esc(l.notas || '')}" placeholder="Lo que hablaron, etc."></label></div>
       <label class="fld"><span>Email del dueño ${l.duenos.length ? '(ya unido: ' + esc(l.duenos.join(', ')) + ')' : l.invitados.length ? '(invitado: ' + esc(l.invitados.join(', ')) + ')' : ''}</span><input name="email" type="email" placeholder="Con ese email crea su cuenta en el panel del dueño"></label>
       ${nu ? '<p class="sub" style="font-size:13px;margin:-2px 0 12px">El logo y la foto de portada se suben después de crear el cliente (o los sube el dueño).</p>' : '<span class="lbl">Logo y foto de portada</span><div class="cfg" id="ed-imgs" style="padding:12px;margin:6px 0 12px;border:1.5px solid var(--line)"></div>'}
       <div class="two"><label class="fld"><span>Ícono</span><input name="emoji" maxlength="4" value="${esc(l.emoji)}"></label><div><span class="lbl" style="display:block;margin-bottom:5px">Color</span><div class="cols">${COLORS.map(c => `<button type="button" data-c="${c}" style="background:${c}" class="${c === col ? 'on' : ''}" aria-label="Color ${c}"></button>`).join('')}</div></div></div>
@@ -149,7 +252,7 @@
         plan: f.plan.value, nombre: f.nombre.value.trim(), rubro: f.rubro.value.trim(), emoji: f.emoji.value.trim(), color: col, modo: f.modo.value,
         btn: { google: { on: on('google') }, ig: { on: on('ig'), user: f.ig_user.value.trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '').replace(/[/?#].*$/, '').replace(/^@/, '') }, wa: { on: on('wa'), num: f.wa_num.value }, wifi: { on: on('wifi'), red: f.wf_red.value.trim(), clave: f.wf_clave.value } },
         review: on('google') ? f.review.value.trim() : '', destino: f.destino.value, destino_url: f.destino.value === 'link' ? f.destino_url.value.trim() : '',
-        precio: +f.precio.value.replace(/\D/g, '') || 0, vence: f.vence.value || null, sellos_premio: f.premio.value.trim(), email_dueno: f.email.value.trim()
+        precio: +f.precio.value.replace(/\D/g, '') || 0, vence: f.vence.value || null, sellos_premio: f.premio.value.trim(), email_dueno: f.email.value.trim(), wa_dueno: f.wa_dueno.value, notas: f.notas.value
       };
       if (nu) { p.slug = slugDe(f.slug.value || f.nombre.value); if (p.slug.length < 3) return toast('El link del cartel es muy corto'); } else p.id = l.id;
       const b = $('#b-ok', m); b.disabled = true;

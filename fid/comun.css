@@ -375,3 +375,30 @@ a.lk{text-decoration:none;color:inherit}
 .cobrar .ac a,.cobrar .ac button{font-size:13px;font-weight:800;padding:8px 10px;border-radius:10px;background:#22243a;border:1px solid #33354d;color:#fff;text-decoration:none}
 .cobrar .ac .pg{background:#14361f;border-color:#1f5a32;color:#86efac}
 .cobrar .ac .wa{background:#123824;border-color:#1f6b40;color:#bbf7d0}
+/* Panel de Alephia: todos los sistemas */
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;margin:6px 0 10px;border-bottom:1px solid #2a2b3d;scrollbar-width:thin}
+.tabs button{flex:none;display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:12px;border:1px solid #33354d;color:#c9c7d6;font-weight:800;font-size:14px;white-space:nowrap}
+.tabs button.on{background:#fff;color:var(--dk);border-color:#fff}
+.tabs button em{font-style:normal;font-size:12px;opacity:.65}
+.tabs button em.warn{opacity:1;background:#ff8a6b;color:#1b0a05;border-radius:99px;padding:1px 7px}
+.tabs .nuevo{border-style:dashed;color:var(--amb)}
+.stit{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 12px}
+.stit h2{font-family:'Space Grotesk',system-ui,sans-serif;color:#fff;font-size:22px}
+.stit small{color:#8c8a9b;font-weight:700}
+.stit .sp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.sec-h{font-family:'Space Grotesk',system-ui,sans-serif;color:#fff;font-size:18px;margin:6px 0 10px}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.scard{text-align:left;background:#171827;border:1px solid #2a2b3d;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:4px;color:#e9e8f0}
+.scard:hover{border-color:#4a4c66}
+.scard .se{font-size:26px}
+.scard b{color:#fff;font-size:16px}
+.scard small{color:#8c8a9b;font-weight:700;font-size:12.5px}
+.scard .sn{display:flex;gap:14px;margin-top:6px;font-size:13px;color:#c9c7d6}
+.scard .sn b{font-size:15px}
+.scard .sd{margin-top:6px;align-self:flex-start;background:#3a1d14;color:#ffb39e;font-weight:800;font-size:12px;padding:4px 9px;border-radius:99px}
+.cobrar.ok{border-color:#1f5a32}
+.arow.g{grid-template-columns:minmax(200px,1.4fr) 160px 170px auto}
+.arow small.nota{display:block;color:#c9c7d6;font-weight:600;margin-top:3px;white-space:pre-line}
+.chip.plan-c{background:#22243a;color:#e9e8f0;border:1px solid #33354d}
+.fld textarea{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;outline:none;font:inherit;resize:vertical}
+@media(max-width:860px){.arow.g{grid-template-columns:1fr 1fr}}

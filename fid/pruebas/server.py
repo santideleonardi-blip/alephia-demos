@@ -117,7 +117,7 @@ class H(BaseHTTPRequestHandler):
         if p == '/auth/v1/signup':
             return self.send(200, user_json('00000000-0000-0000-0000-0000000000ff', b.get('email')))
         if p == '/auth/v1/recover': return self.send(200, {})
-        m = re.match(r'^/rest/v1/rpc/(fid_[a-z_]+)$', p)
+        m = re.match(r'^/rest/v1/rpc/((?:fid|adm)_[a-z_]+)$', p)
         if not m: return self.send(404, {'message':'no'})
         fn = m.group(1); uid = self.uid()
         try:
