@@ -430,3 +430,20 @@ a.lk{text-decoration:none;color:inherit}
  .mtop .burger{font-size:18px;padding:8px 12px}
  .mtop .mcur{margin-left:auto;color:#c9c7d6;font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50%}
 }
+/* Que el nombre y el email largos no se monten sobre las etiquetas */
+.arow>*{min-width:0}
+.arow .nm>div:last-child{min-width:0}
+.arow .nm b,.arow .nm small{overflow-wrap:anywhere}
+.combo{min-width:0}
+/* Las filas se acomodan según el ancho del contenido (con el menú al costado queda más angosto) */
+.amain{container-type:inline-size}
+@container (max-width:980px){
+ .arow,.arow.g{grid-template-columns:1fr 1fr}
+ .arow .nm{grid-column:1/-1}
+ .arow .ac{grid-column:1/-1;justify-content:flex-start}
+}
+.amain .arow{grid-template-columns:minmax(250px,1.7fr) 170px minmax(150px,1fr) 110px auto}
+.amain .arow.g{grid-template-columns:minmax(250px,1.6fr) 160px 170px auto}
+@container (max-width:1060px){
+ .amain .arow,.amain .arow.g{grid-template-columns:1fr 1fr}
+}
