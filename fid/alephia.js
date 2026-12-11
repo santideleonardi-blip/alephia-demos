@@ -53,13 +53,21 @@
     if (tab !== 'resumen' && !P.sistemas.some(x => x.id === tab)) tab = 'resumen';
     const pc = cobrar();
     const nCli = id => P.clientes.filter(c => c.sistema === id).length;
-    let h = `<div class="pnl"><div class="adm-hd"><div class="logo"><span>aleph<b>ia</b></span></div><small>Mis sistemas y clientes</small><div class="sp"><button class="abtn" id="b-out">Salir</button></div></div>
-      <nav class="tabs"><button data-tab="resumen" class="${tab === 'resumen' ? 'on' : ''}">📊 Resumen${pc.length ? `<em class="warn">${pc.length}</em>` : ''}</button>${P.sistemas.map(x => `<button data-tab="${esc(x.id)}" class="${tab === x.id ? 'on' : ''}">${esc(x.emoji)} ${esc(x.nombre)}<em>${nCli(x.id)}</em></button>`).join('')}<button id="b-sis" class="nuevo">＋ Sistema</button></nav>`;
+    const items = `<button data-tab="resumen" class="${tab === 'resumen' ? 'on' : ''}"><span class="ni">📊</span><span class="nt">Resumen</span>${pc.length ? `<em class="warn">${pc.length}</em>` : ''}</button>
+      <span class="nsec">Sistemas</span>${P.sistemas.map(x => `<button data-tab="${esc(x.id)}" class="${tab === x.id ? 'on' : ''}"><span class="ni">${esc(x.emoji)}</span><span class="nt">${esc(x.nombre)}</span><em>${nCli(x.id)}</em></button>`).join('')}
+      <button class="nuevo" data-sis><span class="ni">＋</span><span class="nt">Nuevo sistema</span></button>`;
+    let h = `<div class="adm-lay"><aside class="side"><div class="logo"><span>aleph<b>ia</b></span></div><small class="sdesc">Mis sistemas y clientes</small><nav class="snav">${items}</nav><button class="abtn sout" data-out>Salir</button></aside>
+      <div class="drawer" id="drawer" hidden><div class="dpanel"><div class="dhd"><div class="logo"><span>aleph<b>ia</b></span></div><button class="abtn" id="b-dx" aria-label="Cerrar menú">✕</button></div><nav class="snav">${items}</nav><button class="abtn sout" data-out>Salir</button></div></div>
+      <main class="amain"><div class="mtop"><button class="abtn burger" id="b-menu" aria-label="Abrir menú">☰</button><div class="logo"><span>aleph<b>ia</b></span></div><span class="mcur">${tab === 'resumen' ? '📊 Resumen' : esc(sisDe(tab).emoji + ' ' + sisDe(tab).nombre)}</span></div>`;
     h += tab === 'resumen' ? vResumen(pc) : tab === 'fidelizacion' ? vFid() : vSistema(sisDe(tab));
-    v.innerHTML = h + '</div>';
-    $('#b-out').onclick = () => A.salir();
+    v.innerHTML = h + '</main></div>';
+    const dr = $('#drawer');
+    $('#b-menu').onclick = () => { dr.hidden = false; };
+    $('#b-dx').onclick = () => { dr.hidden = true; };
+    dr.onclick = e => { if (e.target === dr) dr.hidden = true; };
+    $$('[data-out]', v).forEach(b => b.onclick = () => A.salir());
+    $$('[data-sis]', v).forEach(b => b.onclick = () => { dr.hidden = true; editarSistema(null); });
     $$('[data-tab]', v).forEach(b => b.onclick = () => { tab = b.dataset.tab; FID.store.set('adm-tab', tab); pintar(); window.scrollTo(0, 0); });
-    $('#b-sis').onclick = () => editarSistema(null);
     $$('[data-cpay]', v).forEach(b => b.onclick = async () => {
       const c = P.clientes.find(x => x.id === b.dataset.cpay); if (!c) return;
       try { const d = await rpc(c.fid ? 'fid_admin_pago' : 'adm_cliente_pago', c.fid ? { p_local: c.id } : { p_id: c.id }); toast('Pago registrado · próximo: ' + fmtD(d)); await recargar(); } catch (e) { toast(e.message); }

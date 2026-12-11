@@ -402,3 +402,31 @@ a.lk{text-decoration:none;color:inherit}
 .chip.plan-c{background:#22243a;color:#e9e8f0;border:1px solid #33354d}
 .fld textarea{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;outline:none;font:inherit;resize:vertical}
 @media(max-width:860px){.arow.g{grid-template-columns:1fr 1fr}}
+/* Menú de sistemas: al costado en la compu, con ☰ en el celu */
+.adm-lay{display:flex;min-height:100vh;align-items:stretch}
+.side{width:250px;flex:none;position:sticky;top:0;height:100vh;overflow-y:auto;background:#0b0c15;border-right:1px solid #22243a;padding:22px 14px;display:flex;flex-direction:column;gap:4px}
+.side .logo{padding:0 8px}
+.sdesc{color:#8c8a9b;font-weight:700;font-size:12.5px;padding:2px 8px 14px}
+.snav{display:flex;flex-direction:column;gap:3px}
+.snav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 10px;border-radius:12px;color:#c9c7d6;font-weight:800;font-size:14px}
+.snav button:hover{background:#171827}
+.snav button.on{background:#fff;color:var(--dk)}
+.snav .ni{width:22px;text-align:center;flex:none;font-size:16px}
+.snav .nt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.snav em{font-style:normal;font-size:12px;opacity:.6}
+.snav em.warn{opacity:1;background:#ff8a6b;color:#1b0a05;border-radius:99px;padding:1px 7px}
+.snav .nsec{color:#6f6d80;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;padding:14px 10px 4px}
+.snav .nuevo{color:var(--amb);margin-top:6px;border:1px dashed #3a3c52}
+.sout{margin-top:auto}
+.amain{flex:1;min-width:0;padding:22px 28px 50px;max-width:1150px}
+.mtop{display:none}
+.drawer{position:fixed;inset:0;background:rgba(5,5,10,.6);z-index:70}
+.dpanel{width:min(84vw,300px);height:100%;background:#0b0c15;border-right:1px solid #22243a;padding:16px 12px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+.dhd{display:flex;align-items:center;justify-content:space-between;padding:0 4px 8px}
+@media(max-width:860px){
+ .side{display:none}
+ .amain{padding:12px 14px 40px}
+ .mtop{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:20;background:var(--dk);padding:8px 0 10px;margin-bottom:6px;border-bottom:1px solid #22243a}
+ .mtop .burger{font-size:18px;padding:8px 12px}
+ .mtop .mcur{margin-left:auto;color:#c9c7d6;font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50%}
+}
