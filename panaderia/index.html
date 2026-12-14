@@ -938,6 +938,19 @@ const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'
 const money=n=>'$'+Math.round(n).toLocaleString('es-AR');
 const KEY='alephia-panaderia-v5';
 let BIZ='Panadería La Hornada',BIZS='La Hornada';
+/* ===== App del mostrador: se instala desde el link del mostrador y al abrirla vuelve a ese mostrador ===== */
+try{if(/[?&]app=mostrador/.test(location.search)&&!location.hash){const u=localStorage.getItem('pan-ult-mostrador');if(u&&/^#mostrador\/[a-z0-9-]{3,40}\/[a-z0-9-]{2,30}$/.test(u))history.replaceState(null,'',location.pathname+location.search+u)}
+ if(/^#mostrador\/[a-z0-9-]{3,40}\/[a-z0-9-]{2,30}$/.test(location.hash)){localStorage.setItem('pan-ult-mostrador',location.hash);window.__appOK=true;
+  [['manifest','mostrador.webmanifest'],['apple-touch-icon','icons/mostrador-180.png']].forEach(([r,h])=>{const l=document.createElement('link');l.rel=r;l.href=h;document.head.appendChild(l)});
+  const m=document.createElement('meta');m.name='apple-mobile-web-app-title';m.content='Mostrador';document.head.appendChild(m)}}catch(e){}
+/* Instalar como app (botón que aparece solo si el navegador lo permite) */
+(function(){let ev=null;const ok=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ function boton(){if(ok()||document.getElementById('b-app')||!window.__appOK)return;const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);if(!ev&&!ios)return;
+  const b=document.createElement('button');b.id='b-app';b.type='button';b.textContent='📲 Instalar como app';
+  b.style.cssText='position:fixed;right:14px;bottom:14px;z-index:90;background:#6b3a17;color:#fff;border:0;border-radius:999px;padding:11px 16px;font:800 14px Nunito,system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25);min-height:44px';
+  b.onclick=async()=>{if(ev){ev.prompt();try{await ev.userChoice}catch(e){}ev=null;b.remove();return}alert('En iPhone: tocá Compartir (el cuadrado con la flecha) y después “Agregar a inicio”.')};document.body.appendChild(b)}
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;boton()});addEventListener('appinstalled',()=>{const b=document.getElementById('b-app');if(b)b.remove()});
+ window.__appBoton=boton;setTimeout(boton,1500)})();
 /* ===== Sistema real: la mesa se identifica con el código del QR (#m-xxxxxxxx) ===== */
 const REAL_TOK=(/^#m-([a-z0-9]{12,40})$/.exec(location.hash)||[])[1]||null;
 const REAL_M=REAL_TOK?null:(/^#mostrador\/([a-z0-9-]{3,40})\/([a-z0-9-]{2,30})$/.exec(location.hash)||null);

@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Panel de la dueña</title>
+<link rel="manifest" href="panel.webmanifest">
+<link rel="apple-touch-icon" href="../icons/panel-180.png">
+<link rel="icon" href="../icons/panel-192.png">
+<meta name="theme-color" content="#6b3a17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi panadería">
 <link href="../vendor/nunito.css" rel="stylesheet">
 <style>
 /* VOICE: la libreta de la dueña, ordenada y tranquila: ve el día de un vistazo y cambia un precio en dos toques
@@ -299,6 +306,16 @@ h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
 <script src="../vendor/qrcode.js"></script>
 <script src="salon.js"></script>
 <script>
+window.__appOK=true;
+/* Instalar como app (botón que aparece solo si el navegador lo permite) */
+(function(){let ev=null;const ok=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ function boton(){if(ok()||document.getElementById('b-app')||!window.__appOK)return;const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);if(!ev&&!ios)return;
+  const b=document.createElement('button');b.id='b-app';b.type='button';b.textContent='📲 Instalar como app';
+  b.style.cssText='position:fixed;right:14px;bottom:14px;z-index:90;background:#6b3a17;color:#fff;border:0;border-radius:999px;padding:11px 16px;font:800 14px Nunito,system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25);min-height:44px';
+  b.onclick=async()=>{if(ev){ev.prompt();try{await ev.userChoice}catch(e){}ev=null;b.remove();return}alert('En iPhone: tocá Compartir (el cuadrado con la flecha) y después “Agregar a inicio”.')};document.body.appendChild(b)}
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;boton()});addEventListener('appinstalled',()=>{const b=document.getElementById('b-app');if(b)b.remove()});
+ window.__appBoton=boton;setTimeout(boton,1500)})();
+
 {
 const SB_URL='https://xgawrnhjuuzzaqsiujdb.supabase.co',SB_KEY='sb_publishable_v9qKPRFt9jINLdcuxBgMPA_oI2txgEz';
 const sb=supabase.createClient(SB_URL,SB_KEY);

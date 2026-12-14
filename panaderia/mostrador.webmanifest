@@ -1,0 +1,16 @@
+{
+  "name": "Mostrador",
+  "short_name": "Mostrador",
+  "description": "Pedidos de las mesas en el mostrador",
+  "start_url": "/panaderia/?app=mostrador",
+  "scope": "/panaderia/",
+  "display": "standalone",
+  "background_color": "#fbf6ef",
+  "theme_color": "#6b3a17",
+  "lang": "es",
+  "icons": [
+    { "src": "/panaderia/icons/mostrador-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/panaderia/icons/mostrador-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/panaderia/icons/mostrador-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
