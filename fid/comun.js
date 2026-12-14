@@ -45,7 +45,7 @@
     return () => clearInterval(h);
   }
   const fecha = (t, o) => new Date(t).toLocaleString('es-AR', o || { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const linkCartel = slug => C.sitio + '/r/' + slug;
+  const linkCartel = (slug, k) => C.sitio + '/r/' + slug + (k ? '?k=' + k : '');
   // Imágenes del local (logo y portada) en el almacenamiento público
   const IMG_RE = /^[0-9a-f-]{36}\/(logo|portada)-[a-z0-9]{6,24}\.jpg$/;
   const img = path => IMG_RE.test(path || '') ? C.url + '/storage/v1/object/public/fid-imagenes/' + path : '';

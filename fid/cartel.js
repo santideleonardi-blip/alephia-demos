@@ -7,6 +7,23 @@
   const root = $('#tap'), view = $('#v-tap');
   let L = null, T = null, last = null, stopPoll = null, ocupado = false;
 
+  // Código del cartel (?k=...): viene solo al apoyar el celu o escanear el QR del local.
+  // Se guarda 20 minutos en esta pestaña y se borra de la barra, así un link guardado no sirve para canjear.
+  const KK = 'fid-k-' + slug, KMIN = 20;
+  (function () {
+    const u = new URL(location.href), k = u.searchParams.get('k');
+    if (k !== null) {
+      if (/^[a-f0-9]{6,20}$/.test(k)) { try { sessionStorage.setItem(KK, JSON.stringify({ k, t: Date.now() })); } catch (e) {} }
+      u.searchParams.delete('k'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+    }
+  })();
+  function codigo() {
+    try { const v = JSON.parse(sessionStorage.getItem(KK) || 'null'); if (v && Date.now() - v.t < KMIN * 60000) return v.k; } catch (e) {}
+    return null;
+  }
+  const puedeCanjear = () => !L.canje_en_local || !!codigo();
+  const avisoLocal = '<div class="here off" style="margin-top:12px">🎁 Para pedir tu premio, andá al local y apoyá el celu en el cartel (o escaneá el QR).</div>';
+
   const GOOGLE = '<svg width="24" height="24" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
   const httpsOk = u => /^https:\/\/[^\s<>"]+$/.test(u || '');
   const waLink = n => { n = String(n || '').replace(/\D/g, ''); if (!n.startsWith('54')) n = '549' + n; return 'https://wa.me/' + n; };
@@ -88,7 +105,7 @@
       h += `<p class="sub">${n >= m ? '¡Completaste la tarjeta! 🎉' : `Te ${m - n === 1 ? 'falta 1 sello' : 'faltan ' + (m - n) + ' sellos'} para: <b>${esc(L.sellos.premio)}</b>`}</p>
         <div class="stamps ${m > 8 ? 'n10' : ''}">${Array.from({ length: m }, (_, i) => i < n ? `<div class="st on">${esc(L.emoji)}</div>` : i === m - 1 ? '<div class="st gift">🎁</div>' : `<div class="st">${i + 1}</div>`).join('')}</div>`;
       if (cj) h += espera(cj);
-      else if (n >= m) h += `<button class="btn pri" style="width:100%;margin-top:12px" data-canje="0">🎁 Pedir mi premio</button>`;
+      else if (n >= m) h += puedeCanjear() ? `<button class="btn pri" style="width:100%;margin-top:12px" data-canje="0">🎁 Pedir mi premio</button>` : avisoLocal;
     } else {
       const pr = (L.puntos.premios || []).map((p, i) => ({ ...p, i })).sort((a, b) => a.pts - b.pts);
       const nx = pr.find(p => p.pts > c.puntos);
@@ -96,7 +113,8 @@
       if (nx) h += `<div class="prog"><i style="width:${Math.min(100, c.puntos / nx.pts * 100)}%"></i></div><p class="sub">Te faltan <b>${nx.pts - c.puntos}</b> para: ${esc(nx.txt)}</p>`;
       h += `<p class="sub" style="margin-top:6px">${L.puntos.tipo === 'servicios' ? 'Sumás puntos por cada servicio: ' + (L.puntos.servicios || []).map(x => esc(x.n) + ' ' + x.pts).join(' · ') : '1 punto cada ' + money(L.puntos.cada) + ' de compra.'}</p>`;
       if (cj) h += espera(cj);
-      h += `<div style="margin-top:14px">${pr.map(p => `<div class="prem"><div class="ic">🎁</div><div><b>${esc(p.txt)}</b><small>${p.pts} puntos</small></div>${!cj && c.puntos >= p.pts ? `<button class="btn pri sm" data-canje="${p.i}">Canjear</button>` : ''}</div>`).join('')}</div>`;
+      else if (!puedeCanjear() && pr.some(p => c.puntos >= p.pts)) h += avisoLocal;
+      h += `<div style="margin-top:14px">${pr.map(p => `<div class="prem"><div class="ic">🎁</div><div><b>${esc(p.txt)}</b><small>${p.pts} puntos</small></div>${!cj && c.puntos >= p.pts && puedeCanjear() ? `<button class="btn pri sm" data-canje="${p.i}">Canjear</button>` : ''}</div>`).join('')}</div>`;
     }
     h += c.presente
       ? `<div class="here"><span class="dot"></span>La caja te ve por 5 minutos. Cuando pagues, ${s ? 'te suman el sello' : 'te suman los puntos'} y lo confirmás acá.</div></div>`
@@ -142,7 +160,7 @@
     const si = $('#b-psi'), no = $('#b-pno');
     if (si) si.onclick = () => accion('fid_confirmar', { p_si: true });
     if (no) no.onclick = () => accion('fid_confirmar', { p_si: false }, 'Listo, no se sumó nada');
-    $$('[data-canje]').forEach(b => b.onclick = () => accion('fid_pedir_canje', { p_idx: +b.dataset.canje }));
+    $$('[data-canje]').forEach(b => b.onclick = () => { if (!puedeCanjear()) { toast('Para pedir tu premio, apoyá el celu en el cartel del local'); pintar(); return; } accion('fid_pedir_canje', { p_idx: +b.dataset.canje, p_k: codigo() }); });
     const bq = $('#b-qr');
     if (bq) bq.onclick = abrirQR;
     const cx = $('#b-cx');

@@ -166,7 +166,7 @@
        <div class="combo"><span class="chip plan-${esc(l.plan || 'intermedio')}">${PLANES[l.plan] ? PLANES[l.plan].t : 'Intermedio'}</span>${btnsOn(l).map(k => `<span title="${BTNS[k].t}">${BTNS[k].i}</span>`).join('')}<span class="chip ${l.modo === 'ninguno' ? 'off' : l.modo}">${MODOS[l.modo].i} ${MODOS[l.modo].t}</span>${l.destino === 'link' ? '<span class="chip off" title="El cartel lleva a otro link">↪️ Link</span>' : ''}</div>
        <div class="pay">${vi.libre ? '<b>Pago único</b><small class="ok">Sin mensualidad</small>' : `<b>${money(l.precio)}/mes</b><small class="${vi.c}">${vi.t}</small><small style="color:#8c8a9b;display:block">Próximo pago: ${fmtD(l.vence)}</small>`}</div>
        <button class="sw ${l.activo ? 'on' : ''}" data-sw="${esc(l.id)}"><span class="t"></span>${l.activo ? 'Activo' : 'Pausado'}</button>
-       <div class="ac">${vi.libre ? '' : `<button class="pg" data-cpay="${esc(l.id)}">💵 Pagó el mes</button>`}<button data-qr="${esc(l.id)}">QR / NFC</button><button data-cart="${esc(l.id)}">🖨️ Cartel</button><button data-ed="${esc(l.id)}">Editar</button><a href="${esc(linkCartel(l.slug))}" target="_blank" rel="noopener">Ver</a></div>
+       <div class="ac">${vi.libre ? '' : `<button class="pg" data-cpay="${esc(l.id)}">💵 Pagó el mes</button>`}<button data-qr="${esc(l.id)}">QR / NFC</button><button data-cart="${esc(l.id)}">🖨️ Cartel</button><button data-ed="${esc(l.id)}">Editar</button><a href="${esc(linkCartel(l.slug, l.toque))}" target="_blank" rel="noopener">Ver</a></div>
      </div>`; }).join('') || `<div class="empty" style="border-color:#33354d">${L.length ? 'No hay clientes con este filtro.' : 'Todavía no tenés clientes. Tocá “+ Nuevo cliente” para cargar el primero.'}</div>`}</div>
      <p class="note">Pausar un cliente apaga su cartel: quien apoye el celu ve “¡Gracias por pasar!”, y la caja y el dueño ven el aviso. Los sellos y puntos de sus clientes quedan guardados para cuando lo reactives.</p>`;
   }
@@ -189,7 +189,7 @@
     let col = l.color; const B = l.btn;
     const m = modal(`<h2>${nu ? 'Nuevo cliente' : 'Editar ' + esc(l.nombre)}</h2><form id="f-ed" novalidate>
       <div class="two"><label class="fld"><span>Negocio</span><input name="nombre" maxlength="60" value="${esc(l.nombre)}"></label><label class="fld"><span>Rubro</span><input name="rubro" maxlength="40" value="${esc(l.rubro)}" placeholder="Ej: Barbería"></label></div>
-      ${nu ? `<label class="fld"><span>Link del cartel (no se puede cambiar después)</span><input name="slug" maxlength="40" placeholder="ej: barberia-navaja"><small class="sub" id="slug-prev" style="font-size:12px"></small></label>` : `<p class="sub" style="margin:-4px 0 12px">Link: ${esc(linkCartel(l.slug))}</p>`}
+      ${nu ? `<label class="fld"><span>Link del cartel (no se puede cambiar después)</span><input name="slug" maxlength="40" placeholder="ej: barberia-navaja"><small class="sub" id="slug-prev" style="font-size:12px"></small></label>` : `<p class="sub" style="margin:-4px 0 12px">Link: ${esc(linkCartel(l.slug, l.toque))}</p>`}
       <span class="lbl">Plan</span>
       <div class="modes" style="margin-top:6px">${Object.entries(PLANES).map(([k, x]) => `<label><input type="radio" name="plan" value="${k}" ${(l.plan || 'intermedio') === k ? 'checked' : ''}><b style="display:block;font-size:15px">${x.t}</b><small style="font-weight:700;color:var(--mut)">${x.d}</small></label>`).join('')}</div>
       <p class="sub" id="pl-ayuda" style="margin:-4px 0 12px;font-size:13px"></p>
@@ -287,7 +287,7 @@
   function cartelHTML(l, fondo) {
     const k = FID.colorOk(l.color), kt = sobreColor(k), logo = FID.img(l.logo);
     const on = Object.keys(TXT).filter(x => l.btn && l.btn[x] && l.btn[x].on);
-    let qrsvg = ''; try { const q = qrcode(0, 'M'); q.addData(linkCartel(l.slug)); q.make(); qrsvg = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) {}
+    let qrsvg = ''; try { const q = qrcode(0, 'M'); q.addData(linkCartel(l.slug, l.toque)); q.make(); qrsvg = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) {}
     const nfcCol = fondo === 'negro' ? k : FID.colorOk(k);
     let pts = '';
     if (l.modo === 'sellos') pts = `<b>Juntá ${l.sellos.meta} sellos</b><span>y llevate: ${esc(l.sellos.premio)}</span>`;
@@ -327,7 +327,7 @@
 
   function qr(l) {
     if (!l) return;
-    const url = linkCartel(l.slug), caja = FID.C.sitio + '/caja/' + l.slug;
+    const url = linkCartel(l.slug, l.toque), caja = FID.C.sitio + '/caja/' + l.slug;
     let svg = ''; try { const q = qrcode(0, 'M'); q.addData(url); q.make(); svg = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) { svg = '<p>No se pudo generar el QR</p>'; }
     const m = modal(`<h2>QR y NFC · ${esc(l.nombre)}</h2><div class="qrw"><div class="q">${svg}</div><div style="flex:1;min-width:200px"><p style="font-weight:800">Este link va grabado en el sticker NFC y en el QR del cartel:</p><div class="lnk">${esc(url)}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn dk sm" id="b-cp">Copiar link</button><button class="btn gh sm" id="b-dl">Descargar QR</button></div>${l.modo !== 'ninguno' ? `<p class="sub" style="margin-top:12px;font-size:13px">Caja del local (para los empleados): <b>${esc(caja.replace(/^https:\/\//, ''))}</b></p>` : ''}</div></div>
       <div class="gnote" style="background:#f6f3ee;margin-top:14px"><b>Grabar el NFC (NFC Tools):</b><br>1. Escribir → Añadir un registro → URL → pegá el link → Escribir y apoyá el sticker.<br>2. Otros → Establecer contraseña → poné tu clave de Alephia y apoyá de nuevo. Así nadie más lo puede reprogramar.<br>Si después cambiás a dónde lleva el cartel, se cambia desde este panel: el sticker no se toca.</div><div class="mact"><button class="btn gh" id="b-cn">Cerrar</button></div>`);
