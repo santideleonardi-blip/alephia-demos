@@ -1739,7 +1739,7 @@ function salRender(){if(!slL)slL=salOf(slSuc);if(slF>=slL.floors.length)slF=0;
   try{SL3=p3Make($('#sl-3d'),$('#sl-box'),{lay:()=>({L:slL||salOf(slSuc),f:slF}),st:n=>stOf(slSuc,n),click:n=>{const i=salFl().tables.findIndex(t=>t.n===n);if(i>=0){slSel='t:'+i;salSide();salSvg()}}});$('#sl-load').hidden=true}catch(er){$('#sl-load').textContent='No se pudo mostrar la vista 3D en este dispositivo.'}});
  else SL3.update()}
 function salTick(){{const tb=document.querySelector('[data-dt="sal"]');if(tb)tb.hidden=!p3On()}if(!P3COL||!slL||$('#d-sal').hidden)return;if(SL3)SL3.update();salLive()}
-{const svg=$('#sl-svg'),pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())},sn=v=>Math.round(v*5)/5;
+if($('#sl-svg')){const svg=$('#sl-svg'),pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())},sn=v=>Math.round(v*5)/5;
  svg.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-si]');slSel=g?g.dataset.si:null;
   if(g){e.preventDefault();const p=pt(e),ob=salObj(slSel);slDrag={dx:ob?ob.x-p.x:0,dz:ob?ob.z-p.y:0,moved:false};svg.setPointerCapture(e.pointerId)}
   salSvg();salSide()});
