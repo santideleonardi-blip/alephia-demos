@@ -28,6 +28,19 @@ h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
 .price,.num{white-space:nowrap;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<meta name="theme-color" content="#6b3a17">
+<script>
+/* Demo: el mostrador y la dueña se instalan como app (con ?app= vuelve a su panel) */
+(function(){var a=/[?&]app=(mostrador|duena)/.exec(location.search);
+ if(a&&!location.hash){var u=a[1]==='duena'?'#duena':'#mostrador-centro';try{var g=localStorage.getItem('demo-pan-ult-mostrador');if(a[1]==='mostrador'&&g)u=g}catch(e){}history.replaceState(null,'',location.pathname+location.search+u)}
+ var l=document.createElement('link');l.rel='manifest';var t=document.createElement('link');t.rel='apple-touch-icon';var ti=document.createElement('meta');ti.name='apple-mobile-web-app-title';
+ function cual(){var h=location.hash;return /^#mostrador(-(centro|norte|cerro))?$/.test(h)?'mostrador':h==='#duena'?'duena':null}
+ function poner(){var k=cual();if(k==='mostrador'){try{localStorage.setItem('demo-pan-ult-mostrador',location.hash)}catch(e){}}
+  if(k){l.href=k+'.webmanifest';t.href='icons/'+(k==='duena'?'panel':'mostrador')+'-180.png';ti.content=k==='duena'?'La Hornada':'Mostrador';if(!l.parentNode){document.head.appendChild(l);document.head.appendChild(t);document.head.appendChild(ti)}}
+  else if(l.parentNode){l.remove();t.remove();ti.remove()}
+  var b=document.getElementById('b-app');if(b)b.hidden=!k}
+ poner();addEventListener('hashchange',poner);window.__demoApp=cual})();
+</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -1735,6 +1748,15 @@ function salTick(){{const tb=document.querySelector('[data-dt="sal"]');if(tb)tb.
 }
 
 }
+</script>
+<script>
+(function(){var ev=null;var ok=function(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true};
+ function boton(){if(ok()||document.getElementById('b-app'))return;var ios=/iphone|ipad|ipod/i.test(navigator.userAgent);if(!ev&&!ios)return;
+  var b=document.createElement('button');b.id='b-app';b.type='button';b.textContent='📲 Instalar como app';b.hidden=!window.__demoApp();
+  b.style.cssText='position:fixed;right:14px;bottom:14px;z-index:90;background:#6b3a17;color:#fff;border:0;border-radius:999px;padding:11px 16px;font:800 14px Nunito,system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25);min-height:44px';
+  b.onclick=function(){if(ev){ev.prompt();ev.userChoice.finally(function(){ev=null;b.remove()});return}alert('En iPhone: tocá Compartir (el cuadrado con la flecha) y después “Agregar a inicio”.')};document.body.appendChild(b)}
+ addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e;boton()});addEventListener('appinstalled',function(){var b=document.getElementById('b-app');if(b)b.remove()});
+ setTimeout(boton,1500)})();
 </script>
 </body>
 </html>

@@ -1,0 +1,30 @@
+{
+  "id": "/demo-panaderia/?app=mostrador",
+  "name": "Mostrador · La Hornada",
+  "short_name": "Mostrador",
+  "description": "Demo de Alephia: carta QR y pedidos desde la mesa",
+  "start_url": "/demo-panaderia/?app=mostrador",
+  "scope": "/demo-panaderia/",
+  "display": "standalone",
+  "background_color": "#fbf6ef",
+  "theme_color": "#6b3a17",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "/demo-panaderia/icons/mostrador-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/demo-panaderia/icons/mostrador-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/demo-panaderia/icons/mostrador-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
