@@ -71,3 +71,16 @@
 .sec-t .sp{flex:1}
 .pnl a.btn,.rmodal a.btn{text-decoration:none}
 .tramo input{width:118px}
+.rmed{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}
+.rmed label{padding:9px 12px;border:1.5px solid var(--line);border-radius:12px;font-weight:800;font-size:14px;cursor:pointer}
+.rmed label.on{border-color:var(--ink);background:#f6f3ee}
+.rmed input{display:none}
+.rmeds{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.rmeds .chip{font-size:13px;padding:6px 10px;background:#fff}
+.lnk-cli{font-weight:900;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;padding:0}
+.gcard{border-radius:20px;padding:20px;color:#fff;background:linear-gradient(135deg,var(--c),#111);display:flex;flex-direction:column;gap:4px;aspect-ratio:1.7;justify-content:flex-end;max-width:340px}
+.gcard small{opacity:.85;font-weight:800}
+.gcard b{font-size:34px;font-weight:900}
+.gcard span{font-family:ui-monospace,monospace;font-size:20px;letter-spacing:.15em;font-weight:800}
+.gcard em{font-style:normal;opacity:.9;font-weight:700}
+.rmodal .lnk{background:#f6f3ee;border-radius:12px;padding:12px;font-size:14px}

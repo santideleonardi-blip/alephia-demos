@@ -37,13 +37,14 @@
     setColor(v, l.color); document.title = l.nombre + ' · Reservas';
     let h = ctx.cabecera({ nombre: l.nombre, logo: img(l.logo), emoji: l.emoji });
     if (!l.activo) h += `<div class="paused">⏸ Las reservas online están pausadas: tus clientes no pueden sacar turno. Hablá con Alephia para reactivarlas.</div>`;
-    const subs = [['agenda', '📅 Agenda'], ['servicios', '💅 Servicios'], ['equipo', '👥 Equipo y horarios'], ['bloqueos', '⛔ Días sin atención'], ['pagina', '🎨 Página y ajustes']];
+    const subs = [['agenda', '📅 Agenda'], ['clientes', '👤 Clientes'], ['caja', '💵 Caja'], ['reportes', '📊 Reportes'], ['paquetes', '🎁 Paquetes y gift cards'], ['servicios', '💅 Servicios'], ['equipo', '👥 Equipo y horarios'], ['bloqueos', '⛔ Días sin atención'], ['pagina', '🎨 Página y ajustes']];
     h += `<div class="rsub">${subs.map(([k, t]) => `<button data-sub="${k}" class="${sub === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-    h += ({ agenda: vAgenda, servicios: vServicios, equipo: vEquipo, bloqueos: vBloqueos, pagina: vPagina })[sub]();
+    if (!VISTAS[sub]) sub = 'agenda';
+    h += VISTAS[sub][0]();
     v.innerHTML = h + '</div>';
     ctx.enlazar();
     $$('[data-sub]', v).forEach(b => b.onclick = () => { sub = b.dataset.sub; borrador = null; store.set('tur-sub', sub); pintar(); });
-    ({ agenda: eAgenda, servicios: eServicios, equipo: eEquipo, bloqueos: eBloqueos, pagina: ePagina })[sub]();
+    VISTAS[sub][1]();
   }
 
   // ===================== Agenda =====================
@@ -66,11 +67,11 @@
   }
   function turno(t) {
     const p = profDe(t.profesional_id), [et, ec] = ESTADOS[t.estado], futuro = new Date(t.inicio) > Date.now(), extras = (t.items || []).flatMap(i => i.extras || []);
-    return `<div class="rt ${t.estado}"><div class="rh"><b>${hora(t.inicio)}</b><small>${hora(t.fin)}</small></div><div class="rb"><div class="rn"><b>${esc(t.nombre)}</b> <span class="chip ${ec}">${et}</span>${t.origen === 'web' && Date.now() - new Date(t.creado) < 864e5 && t.estado === 'confirmado' ? '<span class="chip c-new">Nuevo</span>' : ''}</div>
+    return `<div class="rt ${t.estado}"><div class="rh"><b>${hora(t.inicio)}</b><small>${hora(t.fin)}</small></div><div class="rb"><div class="rn">${t.tel ? `<button class="lnk-cli" data-ficha="${esc(t.tel)}">${esc(t.nombre)}</button>` : `<b>${esc(t.nombre)}</b>`} <span class="chip ${ec}">${et}</span>${t.origen === 'web' && Date.now() - new Date(t.creado) < 864e5 && t.estado === 'confirmado' ? '<span class="chip c-new">Nuevo</span>' : ''}</div>
       <small>${esc(t.servicio)}${extras.length ? ' + ' + esc(extras.map(x => x.n).join(', ')) : ''} · ${dur(t.minutos)} · ${money(t.precio)}</small>
       <small><i class="pd" style="background:${esc(FID.colorOk(p.color))}"></i>${esc(p.nombre)}${t.tel ? ' · ' + esc(t.tel) : ''}${t.origen === 'local' ? ' · lo anotaste vos' : ''}${t.cancelado_por === 'cliente' ? ' · canceló el cliente' : ''}${t.recordado ? ' · ✓ recordado' : ''}</small></div>
       <div class="ra">${t.estado === 'confirmado' && t.tel ? `<button class="btn gh sm" data-rec="${esc(t.id)}" title="Mandar recordatorio por WhatsApp">💬 ${t.recordado ? 'Escribir' : 'Recordar'}</button>` : ''}
-      ${t.estado === 'confirmado' && !futuro ? `<button class="btn gh sm" data-est="atendido" data-t="${esc(t.id)}">✓ Vino</button><button class="btn gh sm" data-est="ausente" data-t="${esc(t.id)}">No vino</button>` : ''}
+      ${t.estado === 'confirmado' && (!futuro || diaDe(t.inicio) === D.hoy) ? `<button class="btn dk sm" data-cobrar="${esc(t.id)}">✓ Vino · Cobrar</button>${futuro ? '' : `<button class="btn gh sm" data-est="ausente" data-t="${esc(t.id)}">No vino</button>`}` : ''}${t.estado === 'atendido' && t.cobrado ? `<span class="chip c-vino">💵 ${money(t.cobrado)}</span>` : ''}
       ${t.estado === 'confirmado' ? `<button class="btn gh sm rojo" data-est="cancelado" data-t="${esc(t.id)}">Cancelar</button>` : `<button class="btn gh sm" data-est="confirmado" data-t="${esc(t.id)}">Deshacer</button>`}</div></div>`;
   }
   function eAgenda() {
@@ -81,6 +82,8 @@
     const fe = $('#r-fecha'); if (fe) fe.onchange = async () => { if (fe.value) { dia = fe.value; await cargar(); } };
     const vi = $('#r-vista'); if (vi) vi.onclick = async () => { vista = vista === 'semana' ? 'dia' : 'semana'; await cargar(); };
     const nu = $('#r-nuevo'); if (nu) nu.onclick = anotar;
+    $$('[data-cobrar]', v).forEach(b => b.onclick = () => cobrar(D.turnos.find(x => x.id === b.dataset.cobrar)));
+    $$('[data-ficha]', v).forEach(b => b.onclick = () => ficha(b.dataset.ficha));
     $$('[data-rec]', v).forEach(b => b.onclick = () => {
       const t = D.turnos.find(x => x.id === b.dataset.rec), n = waNum(t.tel); if (!n) return toast('Ese turno no tiene un celular válido');
       const hoyEs = diaDe(t.inicio) === D.hoy, mañana = diaDe(t.inicio) === sumar(D.hoy, 1);
@@ -217,7 +220,7 @@
     const ps = D.profesionales;
     let h = `<div class="sec-t">Quiénes atienden <span class="n">${ps.filter(p => p.activo).length}</span><span class="sp"></span><button class="btn dk sm" id="p-nuevo">+ Agregar persona</button></div>`;
     if (!ps.length) return h + '<div class="empty">Agregá a quienes atienden (o a vos, si trabajás sola), con los servicios que hace cada uno y sus horarios.</div>';
-    h += ps.map(p => `<div class="rs ${p.activo ? '' : 'off'}"><div class="rf av" style="background:${esc(FID.colorOk(p.color))}">${esc((p.nombre || '?')[0].toUpperCase())}</div><div class="rb"><b>${esc(p.nombre)}</b>${p.activo ? '' : ' <span class="chip off">No atiende</span>'}<small>${esc(p.detalle || '')}${p.detalle ? ' · ' : ''}${p.servicios.length} ${p.servicios.length === 1 ? 'servicio' : 'servicios'}</small><small>🕒 ${esc(horarioTxt(p))}</small></div><div class="ra"><button class="btn gh sm" data-ed="${esc(p.id)}">Editar</button></div></div>`).join('');
+    h += ps.map(p => `<div class="rs ${p.activo ? '' : 'off'}"><div class="rf av" style="background:${esc(FID.colorOk(p.color))}">${esc((p.nombre || '?')[0].toUpperCase())}</div><div class="rb"><b>${esc(p.nombre)}</b>${p.activo ? '' : ' <span class="chip off">No atiende</span>'}<small>${esc(p.detalle || '')}${p.detalle ? ' · ' : ''}${p.servicios.length} ${p.servicios.length === 1 ? 'servicio' : 'servicios'}${p.comision ? ' · comisión ' + p.comision + '%' : ''}</small><small>🕒 ${esc(horarioTxt(p))}</small></div><div class="ra"><button class="btn gh sm" data-ed="${esc(p.id)}">Editar</button></div></div>`).join('');
     return h + `<p class="gnote">ℹ️ Si alguien se toma vacaciones o falta un día, cargalo en "Días sin atención" y esos turnos dejan de aparecer.</p>`;
   }
   function eEquipo() {
@@ -232,6 +235,7 @@
     const m = modal(`<h2>${nu ? 'Agregar persona' : 'Editar ' + esc(p.nombre)}</h2><form id="f-p" novalidate>
       <div class="two"><label class="fld"><span>Nombre</span><input name="n" maxlength="40" value="${esc(p.nombre)}" placeholder="Ej: Sofi"></label><label class="fld"><span>Qué hace (se ve en la página)</span><input name="d" maxlength="60" value="${esc(p.detalle)}" placeholder="Ej: Faciales y cejas"></label></div>
       <span class="lbl">Color en la agenda</span><div class="rcols" style="margin:6px 0 14px">${COLORES.map(c => `<button type="button" data-c="${c}" class="${c === col ? 'on' : ''}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}</div>
+      <label class="fld" style="max-width:240px"><span>Comisión (% de lo que cobra)</span><input name="com" inputmode="numeric" maxlength="3" value="${+p.comision || 0}"></label>
       <span class="lbl">Servicios que hace</span><div class="rchks">${D.servicios.map(s => `<label><input type="checkbox" value="${esc(s.id)}" ${p.servicios.includes(s.id) ? 'checked' : ''}> ${esc(s.nombre)}</label>`).join('') || '<small class="sub">Todavía no hay servicios cargados.</small>'}</div>
       <span class="lbl" style="display:block;margin-top:14px">Horario de cada día</span><p class="sub" style="font-size:12.5px;margin:2px 0 8px">Si corta al mediodía, agregá un segundo horario (ej: 9 a 13 y 15 a 19).</p>
       <div class="rsem">${[1, 2, 3, 4, 5, 6, 0].map(d => `<div class="rdia" data-dia="${d}"><label class="rdn"><input type="checkbox" ${por[d] ? 'checked' : ''}> ${DIAS[d]}</label><div class="trs">${(por[d] || []).map(h => tramo(d, h.desde, h.hasta)).join('')}</div><button type="button" class="btn gh sm" data-mas>+ horario</button></div>`).join('')}</div>
@@ -261,8 +265,9 @@
           horarios.push({ dia: +d.dataset.dia, desde: a, hasta: b });
         }
       }
-      const servicios = $$('.rchks input:checked', m).map(i => i.value);
-      try { await rpc('tur_dueno_prof', { p_local: id, p: { id: nu ? null : p.id, nombre: f.n.value, detalle: f.d.value, color: col, activo: f.a.checked, servicios, horarios } }); m.remove(); toast('Guardado ✔'); await cargar(); }
+      const servicios = $$('.rchks input:checked', m).map(i => i.value), com = +String(f.com.value).replace(/\D/g, '') || 0;
+      if (com > 100) return toast('La comisión va de 0 a 100%');
+      try { await rpc('tur_dueno_prof', { p_local: id, p: { id: nu ? null : p.id, nombre: f.n.value, detalle: f.d.value, color: col, activo: f.a.checked, servicios, horarios, comision: com } }); m.remove(); toast('Guardado ✔'); await cargar(); }
       catch (x) { toast(x.message); }
     };
   }
@@ -312,6 +317,7 @@
       <label class="fld"><span>Se puede reservar hasta</span><select name="ant">${opts([0, 30, 60, 120, 180, 720, 1440, 2880], l.anticipacion_min, x => x === 0 ? 'Último momento' : x < 60 ? x + ' minutos antes' : x / 60 + (x === 60 ? ' hora antes' : ' horas antes'))}</select></label></div>
       <div class="two"><label class="fld"><span>Con cuánto tiempo a futuro</span><select name="dm">${opts([7, 14, 21, 30, 45, 60, 90], l.dias_max, x => x + ' días')}</select></label>
       <label class="fld"><span>El cliente puede cancelar hasta</span><select name="can">${opts([0, 1, 2, 3, 6, 12, 24, 48], l.cancelar_horas, x => x === 0 ? 'El último momento' : x + (x === 1 ? ' hora antes' : ' horas antes'))}</select></label></div>
+      <label class="fld" style="max-width:340px"><span>Un cliente está "inactivo" si no viene hace</span><select name="ina">${opts([21, 30, 45, 60, 90, 120], l.inactivo_dias, x => x + ' días')}</select></label>
       <button class="btn dk" style="margin-top:6px">Guardar</button> <a class="btn gh" href="${esc(linkReservas(l.slug))}" target="_blank" rel="noopener">Ver mi página ↗</a></form>`;
     return h;
   }
@@ -319,7 +325,7 @@
     const f = $('#f-pg'), l = Object.assign({}, D.local, borrador || {}); if (!f) return;
     let col = l.color; if (borrador) setColor(v, col);
     // Lo que todavía no se guardó (para no perderlo al subir una imagen)
-    const leer = () => ({ color: col, tema: f.tema.value, eslogan: f.es.value, direccion: f.dir.value, wa: f.wa.value, aviso: f.av.value, intervalo: +f.int.value, anticipacion_min: +f.ant.value, dias_max: +f.dm.value, cancelar_horas: +f.can.value });
+    const leer = () => ({ color: col, tema: f.tema.value, eslogan: f.es.value, direccion: f.dir.value, wa: f.wa.value, aviso: f.av.value, intervalo: +f.int.value, anticipacion_min: +f.ant.value, dias_max: +f.dm.value, cancelar_horas: +f.can.value, inactivo_dias: +f.ina.value });
     const pick = c => { col = c; $$('[data-c]', f).forEach(x => x.classList.toggle('on', x.dataset.c === c)); setColor(v, c); };
     $$('[data-c]', f).forEach(b => b.onclick = () => pick(b.dataset.c));
     $('#pg-col').oninput = e => pick(e.target.value);
@@ -347,6 +353,200 @@
       } catch (x) { toast(x.message); }
     };
   }
+
+  // ===================== Cobrar (marca "Vino") =====================
+  const MEDIOS = [['efectivo', '💵 Efectivo'], ['transferencia', '🏦 Transferencia'], ['tarjeta', '💳 Tarjeta'], ['mercadopago', '📱 Mercado Pago'], ['giftcard', '🎁 Gift card'], ['paquete', '📦 Paquete']];
+  async function cobrar(t) {
+    let F = null; if (t.tel) { try { F = await rpc('tur_dueno_cliente', { p_local: id, p_clave: t.tel }); } catch (e) {} }
+    const paqs = (F && F.paquetes || []).filter(x => x.usadas < x.sesiones && (!x.vence || x.vence >= D.hoy) && (!x.servicio_id || x.servicio_id === t.servicio_id));
+    const resta = Math.max(0, (+t.precio || 0) - (+t.cobrado || 0));
+    const m = modal(`<h2>Cobrar · ${esc(t.nombre)}</h2><p class="sub" style="margin:-8px 0 12px;font-size:13.5px">${esc(t.servicio)} · ${hora(t.inicio)} · ${esc(profDe(t.profesional_id).nombre)}${t.cobrado ? ' · ya pagó ' + money(t.cobrado) : ''}</p><form id="f-co" novalidate>
+      <span class="lbl">¿Cómo pagó?</span><div class="rmed">${MEDIOS.filter(([k]) => k !== 'paquete' || paqs.length).map(([k, tx], i) => `<label class="${i === 0 ? 'on' : ''}"><input type="radio" name="medio" value="${k}" ${i === 0 ? 'checked' : ''}>${tx}</label>`).join('')}</div>
+      <label class="fld" id="co-monto"><span>Monto</span><input name="monto" inputmode="numeric" value="${resta}"></label>
+      <label class="fld" id="co-gc" hidden><span>Código de la gift card</span><input name="gc" maxlength="8" style="text-transform:uppercase" placeholder="Ej: HREN3DYM"></label>
+      <label class="fld" id="co-pq" hidden><span>Paquete</span><select name="pq">${paqs.map(x => `<option value="${esc(x.id)}">${esc(x.nombre)} · usó ${x.usadas} de ${x.sesiones}</option>`).join('')}</select></label>
+      ${paqs.length ? `<p class="gnote" style="margin:0 0 12px;background:#fff8e6">📦 ${esc(t.nombre)} tiene ${paqs.length === 1 ? 'un paquete' : paqs.length + ' paquetes'} para este servicio.</p>` : ''}
+      ${D.local.fidelidad && D.local.fidelidad !== 'ninguno' ? `<p class="sub" style="font-size:12.5px;margin:-4px 0 12px">🎟️ Si tiene tarjeta en el cartel con este celular, se le suma ${D.local.fidelidad === 'sellos' ? 'el sello' : 'los puntos'} solo.</p>` : ''}
+      <div class="mact"><button type="button" class="btn gh" id="co-sin" style="margin-right:auto">Vino, sin cobrar</button><button type="button" class="btn gh" data-x>Cancelar</button><button class="btn dk">Cobrar</button></div></form>`);
+    const f = m.querySelector('form');
+    const cambio = () => { const md = f.medio.value; $$('.rmed label', m).forEach(l => l.classList.toggle('on', l.querySelector('input').checked)); m.querySelector('#co-gc').hidden = md !== 'giftcard'; m.querySelector('#co-pq').hidden = md !== 'paquete'; m.querySelector('#co-monto').hidden = md === 'paquete'; };
+    $$('input[name=medio]', m).forEach(i => i.onchange = cambio);
+    m.querySelector('[data-x]').onclick = () => m.remove();
+    m.querySelector('#co-sin').onclick = async () => { try { await rpc('tur_dueno_estado', { p_local: id, p_turno: t.id, p_estado: 'atendido' }); m.remove(); toast('Marcado: vino'); await cargar(); } catch (e) { toast(e.message); } };
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const md = f.medio.value, monto = +String(f.monto.value).replace(/\D/g, '') || 0;
+      if (md === 'giftcard' && !/^[A-Za-z0-9]{8}$/.test(f.gc.value.trim())) return toast('El código tiene 8 letras o números');
+      try {
+        const r = await rpc('tur_dueno_cobrar', { p_local: id, p_turno: t.id, p: { medio: md, monto: md === 'paquete' ? 0 : monto, giftcard: f.gc.value, paquete_id: md === 'paquete' ? f.pq.value : null } });
+        m.remove(); toast(r && r.fidelidad ? 'Cobrado ✔ · ' + r.fidelidad : 'Cobrado ✔'); await cargar();
+      } catch (x) { toast(x.message); }
+    };
+  }
+
+  // ===================== Clientes =====================
+  let cliQ = '', cliFiltro = 'todos';
+  function vClientes() {
+    return `<div class="srch" style="margin-top:4px"><input id="cl-q" placeholder="Buscar por nombre o celular" value="${esc(cliQ)}" aria-label="Buscar cliente"></div>
+      <div class="rsub" style="margin-top:10px"><button data-cf="todos" class="${cliFiltro === 'todos' ? 'on' : ''}">Todos</button><button data-cf="inactivos" class="${cliFiltro === 'inactivos' ? 'on' : ''}">💤 No vienen hace +${D.local.inactivo_dias} días</button></div>
+      <div id="rx"><div class="empty">Cargando…</div></div>`;
+  }
+  async function eClientes() {
+    const box = $('#rx'), q = $('#cl-q'); let tm;
+    const buscar = async () => {
+      let L; try { L = await rpc('tur_dueno_clientes', { p_local: id, p_q: cliQ, p_inactivos: cliFiltro === 'inactivos' ? D.local.inactivo_dias : null }); } catch (e) { return toast(e.message); }
+      if (!L.length) { box.innerHTML = `<div class="empty">${cliFiltro === 'inactivos' ? '¡Bien! No hay clientes que hayan dejado de venir.' : cliQ ? 'No encontramos a nadie con eso.' : 'Todavía no hay clientes: aparecen solos cuando sacan turno.'}</div>`; return; }
+      let h = cliFiltro === 'inactivos' ? `<p class="gnote" style="margin:0 0 10px;background:#fff8e6">💤 Escribiles para que vuelvan: el botón 💬 arma el mensaje. Si querés, sumale una promo.</p>` : '';
+      h += L.map(c => `<div class="rs"><div class="rf av" style="background:var(--c)">${esc((c.nombre || '?')[0].toUpperCase())}</div><div class="rb"><b>${esc(c.nombre)}</b>${c.paquetes ? ' <span class="chip c-ok">📦 paquete</span>' : ''}<small>${esc(c.tel)} · ${c.visitas} ${c.visitas === 1 ? 'visita' : 'visitas'}${c.faltas ? ' · ' + c.faltas + (c.faltas === 1 ? ' falta' : ' faltas') : ''} · gastó ${money(c.gastado)}</small><small>${c.ultima ? 'Última vez: ' + esc(diaTxt(diaDe(c.ultima))) : 'Todavía no vino'}${c.proximo ? ' · Próximo turno: ' + esc(diaTxt(diaDe(c.proximo))) : ''}</small>${c.notas ? `<small>📝 ${esc(c.notas)}</small>` : ''}</div>
+        <div class="ra">${waNum(c.tel) ? `<button class="btn gh sm" data-vuelve="${esc(c.tel)}" data-n="${esc(c.nombre)}">💬</button>` : ''}<button class="btn gh sm" data-ficha="${esc(c.tel)}">Ver ficha</button></div></div>`).join('');
+      box.innerHTML = h;
+      $$('[data-ficha]', box).forEach(b => b.onclick = () => ficha(b.dataset.ficha));
+      $$('[data-vuelve]', box).forEach(b => b.onclick = () => {
+        const msg = cliFiltro === 'inactivos' ? `¡Hola ${b.dataset.n.split(' ')[0]}! Hace un tiempo que no te vemos por ${D.local.nombre} 💛 ¿Querés sacar un turno? Podés elegir día y horario acá: ${linkReservas(D.local.slug)}` : `¡Hola ${b.dataset.n.split(' ')[0]}! Te escribimos de ${D.local.nombre}. `;
+        window.open('https://wa.me/' + waNum(b.dataset.vuelve) + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+      });
+    };
+    q.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { cliQ = q.value; buscar(); }, 300); };
+    $$('[data-cf]', v).forEach(b => b.onclick = () => { cliFiltro = b.dataset.cf; $$('[data-cf]', v).forEach(x => x.classList.toggle('on', x === b)); buscar(); });
+    buscar();
+  }
+  const ESTX = { confirmado: 'Reservado', atendido: 'Vino', ausente: 'No vino', cancelado: 'Cancelado' };
+  async function ficha(tel) {
+    let F; try { F = await rpc('tur_dueno_cliente', { p_local: id, p_clave: tel }); } catch (e) { return toast(e.message); }
+    const ult = F.turnos[0] || {}, nom = (F.datos && F.datos.nombre) || ult.nombre || '', telv = ult.tel || tel, n = waNum(telv);
+    const vino = F.turnos.filter(t => t.estado === 'atendido').length, faltas = F.turnos.filter(t => t.estado === 'ausente').length;
+    const fi = F.fidelidad;
+    const m = modal(`<h2>${esc(nom || 'Cliente')}</h2><p class="sub" style="margin:-8px 0 12px">${esc(telv)} · ${vino} ${vino === 1 ? 'visita' : 'visitas'}${faltas ? ' · ' + faltas + (faltas === 1 ? ' falta' : ' faltas') : ''} · gastó ${money(F.gastado)}</p>
+      ${fi ? `<div class="gnote" style="margin:0 0 12px">🎟️ Tarjeta del cartel: ${fi.modo === 'sellos' ? `<b>${fi.sellos} de ${fi.meta} sellos</b>` : `<b>${fi.puntos} puntos</b>`}</div>` : ''}
+      ${F.paquetes.length ? `<span class="lbl">Paquetes</span>${F.paquetes.map(x => `<div class="emp"><b>📦 ${esc(x.nombre)}</b><span class="chip ${x.usadas < x.sesiones ? 'c-ok' : 'off'}">usó ${x.usadas} de ${x.sesiones}</span>${x.vence ? `<small class="sub" style="font-size:12px">vence ${esc(diaTxt(x.vence))}</small>` : ''}</div>`).join('')}` : ''}
+      <form id="f-cl" novalidate style="margin-top:10px"><label class="fld"><span>Nombre</span><input name="n" maxlength="40" value="${esc(nom)}"></label><label class="fld"><span>Notas (solo las ves vos: alergias, gustos, tipo de piel…)</span><textarea name="no" maxlength="1000" rows="3">${esc((F.datos && F.datos.notas) || '')}</textarea></label>
+      <div class="mact">${n ? `<a class="btn gh" href="https://wa.me/${n}" target="_blank" rel="noopener" style="margin-right:auto">💬 WhatsApp</a>` : ''}<button class="btn dk">Guardar</button></div></form>
+      <span class="lbl" style="display:block;margin-top:12px">Historial</span><div style="max-height:260px;overflow:auto;margin-top:6px">${F.turnos.map(t => `<div class="emp"><b style="font-weight:700">${esc(diaTxt(diaDe(t.inicio)))} · ${hora(t.inicio)}</b><span class="chip ${ESTADOS[t.estado][1]}">${ESTX[t.estado]}</span></div><small class="sub" style="display:block;font-size:12.5px;margin:-6px 0 6px">${esc(t.servicio)} · ${esc(t.profesional || '')}${t.cobrado ? ' · pagó ' + money(t.cobrado) : ''}</small>`).join('') || '<small class="sub">Sin turnos.</small>'}</div>
+      <div class="mact" style="margin-top:14px"><button type="button" class="btn gh rojo" id="cl-del" style="margin-right:auto">Borrar sus datos</button><button type="button" class="btn gh" data-x>Cerrar</button></div>`);
+    m.querySelector('[data-x]').onclick = () => m.remove();
+    const f = m.querySelector('#f-cl');
+    f.onsubmit = async e => { e.preventDefault(); try { await rpc('tur_dueno_cliente_guardar', { p_local: id, p_clave: telv, p_nombre: f.n.value, p_notas: f.no.value }); toast('Guardado ✔'); m.remove(); if (sub === 'clientes') pintar(); } catch (x) { toast(x.message); } };
+    const del = m.querySelector('#cl-del');
+    del.onclick = async () => { if (!seguro(del, '¿Borrar nombre, celular, notas y paquetes? Tocá de nuevo')) return; try { await rpc('tur_dueno_cliente_borrar', { p_local: id, p_clave: telv }); m.remove(); toast('Datos borrados'); await cargar(); } catch (x) { toast(x.message); } };
+  }
+
+  // ===================== Caja =====================
+  let cajaDia = null;
+  const MTX = { efectivo: '💵 Efectivo', transferencia: '🏦 Transferencia', tarjeta: '💳 Tarjeta', mercadopago: '📱 Mercado Pago', giftcard: '🎁 Gift card', paquete: '📦 Paquete' };
+  const TTX = { turno: 'Turno', sena: 'Seña', paquete: 'Venta de paquete', giftcard: 'Venta de gift card', ingreso: 'Ingreso', egreso: 'Gasto' };
+  function vCaja() { return `<div id="rx"><div class="empty">Cargando…</div></div>`; }
+  async function eCaja() {
+    const box = $('#rx');
+    let C; try { C = await rpc('tur_dueno_caja', { p_local: id, p_dia: cajaDia || D.hoy }); } catch (e) { return toast(e.message); }
+    cajaDia = C.dia;
+    let h = `<div class="rnav" style="margin-top:4px"><button class="btn gh sm" data-cm="-1" aria-label="Día anterior">‹</button><b>${esc(diaTxt(C.dia))}${C.dia === C.hoy ? ' · hoy' : ''}</b><button class="btn gh sm" data-cm="1" aria-label="Día siguiente">›</button><span class="sp"></span>${C.dia !== C.hoy ? '<button class="btn gh sm" data-ch>Hoy</button>' : ''}<button class="btn gh sm" data-mv="ingreso">+ Ingreso</button><button class="btn gh sm" data-mv="egreso">− Gasto</button></div>`;
+    h += `<div class="kpis"><div class="kpi"><b>${money(C.entro)}</b><span>Entró</span></div><div class="kpi"><b>${money(C.salio)}</b><span>Salió (gastos)</span></div><div class="kpi"><b>${money(C.entro - C.salio)}</b><span>Quedó</span></div></div>`;
+    const pm = Object.entries(C.por_medio || {});
+    if (pm.length) h += `<div class="rmeds">${pm.map(([k, n]) => `<span class="chip">${MTX[k] || k}: <b>${money(n)}</b></span>`).join('')}</div>`;
+    if (C.pendientes) h += `<p class="gnote" style="background:#fff8e6">⏳ ${C.pendientes} ${C.pendientes === 1 ? 'turno de este día sigue' : 'turnos de este día siguen'} sin marcar. Andá a la Agenda y tocá "Vino · Cobrar" o "No vino".</p>`;
+    h += `<div class="sec-t">Movimientos</div>` + (C.movs.length ? `<div style="overflow-x:auto"><table class="tbl"><tr><th>Hora</th><th>Qué</th><th>Cómo</th><th style="text-align:right">Monto</th><th></th></tr>${C.movs.map(x => `<tr><td>${hora(x.t)}</td><td><b>${esc(TTX[x.tipo])}</b>${x.cliente ? ' · ' + esc(x.cliente) : ''}<br><small class="sub" style="font-size:12px">${esc(x.detalle)}${x.profesional ? ' · ' + esc(x.profesional) : ''}</small></td><td>${MTX[x.medio] || esc(x.medio)}</td><td style="text-align:right;font-weight:900;${x.tipo === 'egreso' ? 'color:var(--bad)' : ''}">${x.tipo === 'egreso' ? '−' : ''}${money(x.monto)}</td><td>${x.tipo === 'ingreso' || x.tipo === 'egreso' ? `<button class="btn gh sm rojo" data-mx="${x.id}">×</button>` : ''}</td></tr>`).join('')}</table></div>` : '<div class="empty">No hubo movimientos este día.</div>');
+    box.innerHTML = h;
+    $$('[data-cm]', box).forEach(b => b.onclick = () => { cajaDia = sumar(cajaDia, +b.dataset.cm); eCaja(); });
+    const ch = $('[data-ch]', box); if (ch) ch.onclick = () => { cajaDia = null; eCaja(); };
+    $$('[data-mx]', box).forEach(b => b.onclick = async () => { if (!seguro(b, '¿Borrar?')) return; try { await rpc('tur_dueno_mov_borrar', { p_local: id, p_id: +b.dataset.mx }); eCaja(); } catch (e) { toast(e.message); } });
+    $$('[data-mv]', box).forEach(b => b.onclick = () => {
+      const tipo = b.dataset.mv;
+      const m = modal(`<h2>${tipo === 'ingreso' ? 'Ingreso' : 'Gasto'}</h2><form id="f-mv" novalidate><label class="fld"><span>Qué es</span><input name="d" maxlength="200" placeholder="${tipo === 'ingreso' ? 'Ej: venta de un esmalte' : 'Ej: compra de algodón'}"></label><div class="two"><label class="fld"><span>Monto</span><input name="m" inputmode="numeric"></label><label class="fld"><span>Cómo</span><select name="me">${['efectivo', 'transferencia', 'tarjeta', 'mercadopago'].map(k => `<option value="${k}">${MTX[k]}</option>`).join('')}</select></label></div><div class="mact"><button type="button" class="btn gh" data-x>Cancelar</button><button class="btn dk">Guardar</button></div></form>`);
+      m.querySelector('[data-x]').onclick = () => m.remove();
+      const f = m.querySelector('form');
+      f.onsubmit = async e => { e.preventDefault(); try { await rpc('tur_dueno_mov', { p_local: id, p: { tipo, monto: +String(f.m.value).replace(/\D/g, '') || 0, medio: f.me.value, detalle: f.d.value } }); m.remove(); toast('Guardado ✔'); eCaja(); } catch (x) { toast(x.message); } };
+    });
+  }
+
+  // ===================== Reportes =====================
+  let rep = 'mes', repDesde = null, repHasta = null;
+  function rango() {
+    const h = D.hoy, [y, m] = h.split('-').map(Number), pad = n => String(n).padStart(2, '0');
+    if (rep === 'mes') return [`${y}-${pad(m)}-01`, h];
+    if (rep === 'pasado') { const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1; return [`${py}-${pad(pm)}-01`, sumar(`${y}-${pad(m)}-01`, -1)]; }
+    if (rep === '7') return [sumar(h, -6), h];
+    return [repDesde || sumar(h, -29), repHasta || h];
+  }
+  function vReportes() {
+    const [a, b] = rango();
+    return `<div class="rsub" style="margin-top:4px">${[['mes', 'Este mes'], ['pasado', 'Mes pasado'], ['7', 'Últimos 7 días'], ['otro', 'Elegir fechas']].map(([k, t]) => `<button data-rp="${k}" class="${rep === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+      ${rep === 'otro' ? `<div class="rnav"><input type="date" id="rp-a" class="btn gh sm" value="${esc(a)}"><span>al</span><input type="date" id="rp-b" class="btn gh sm" value="${esc(b)}"></div>` : ''}<div id="rx"><div class="empty">Cargando…</div></div>`;
+  }
+  async function eReportes() {
+    $$('[data-rp]', v).forEach(b => b.onclick = () => { rep = b.dataset.rp; pintar(); });
+    const ia = $('#rp-a'), ib = $('#rp-b');
+    if (ia) ia.onchange = ib.onchange = () => { repDesde = ia.value; repHasta = ib.value; pintar(); };
+    const [a, b] = rango(), box = $('#rx');
+    let R; try { R = await rpc('tur_dueno_reporte', { p_local: id, p_desde: a, p_hasta: b }); } catch (e) { return toast(e.message); }
+    const T = R.turnos, tk = T.atendidos ? Math.round(R.facturado / T.atendidos) : 0, aus = T.atendidos + T.ausentes ? Math.round(T.ausentes * 100 / (T.atendidos + T.ausentes)) : 0;
+    let h = `<p class="sub" style="margin:6px 0 10px">${esc(diaTxt(a))} al ${esc(diaTxt(b).toLowerCase())}</p><div class="kpis"><div class="kpi"><b>${money(R.facturado)}</b><span>Cobrado en turnos</span></div><div class="kpi"><b>${T.atendidos}</b><span>Turnos atendidos</span></div><div class="kpi"><b>${money(tk)}</b><span>Promedio por turno</span></div><div class="kpi"><b>${aus}%</b><span>No vinieron (${T.ausentes})</span></div><div class="kpi"><b>${R.clientes.total}</b><span>Clientes (${R.clientes.nuevos} nuevos)</span></div><div class="kpi"><b>${T.web}</b><span>Reservaron por la página</span></div>${R.ventas ? `<div class="kpi"><b>${money(R.ventas)}</b><span>Paquetes, gift cards y otros</span></div>` : ''}${R.gastos ? `<div class="kpi"><b>${money(R.gastos)}</b><span>Gastos</span></div>` : ''}</div>`;
+    h += `<div class="sec-t">👥 Por profesional y comisiones</div><div style="overflow-x:auto"><table class="tbl"><tr><th>Quién</th><th>Atendió</th><th>No vinieron</th><th style="text-align:right">Cobrado</th><th style="text-align:right">Comisión</th></tr>${R.profesionales.map(p => `<tr><td><i class="pd" style="background:${esc(FID.colorOk(p.color))}"></i><b>${esc(p.nombre)}</b></td><td>${p.atendidos}</td><td>${p.ausentes}</td><td style="text-align:right">${money(p.facturado)}</td><td style="text-align:right;font-weight:900">${p.comision ? money(p.comision_monto) + ` <small class="sub">(${p.comision}%)</small>` : '<small class="sub">sin comisión</small>'}</td></tr>`).join('')}</table></div><p class="sub" style="font-size:12.5px;margin-top:6px">La comisión se calcula sobre lo cobrado en los turnos de cada uno. El % se cambia en "Equipo y horarios".</p>`;
+    if (R.servicios.length) h += `<div class="sec-t">💅 Servicios más hechos</div><div style="overflow-x:auto"><table class="tbl"><tr><th>Servicio</th><th>Veces</th><th style="text-align:right">Cobrado</th></tr>${R.servicios.map(x => `<tr><td>${esc(x.nombre)}</td><td>${x.n}</td><td style="text-align:right">${money(x.plata)}</td></tr>`).join('')}</table></div>`;
+    const pm = Object.entries(R.por_medio || {});
+    if (pm.length) h += `<div class="sec-t">💵 Cómo pagaron</div><div class="rmeds">${pm.map(([k, n]) => `<span class="chip">${MTX[k] || k}: <b>${money(n)}</b></span>`).join('')}</div>`;
+    box.innerHTML = h;
+  }
+
+  // ===================== Paquetes y gift cards =====================
+  function vPaquetes() { return `<div id="rx"><div class="empty">Cargando…</div></div>`; }
+  async function ePaquetes() {
+    const box = $('#rx');
+    let P; try { P = await rpc('tur_dueno_paquetes', { p_local: id }); } catch (e) { return toast(e.message); }
+    const tipos = P.tipos.filter(x => x.activo);
+    let h = `<div class="sec-t">📦 Paquetes de sesiones<span class="sp"></span><button class="btn gh sm" id="pq-nuevo">+ Crear paquete</button>${tipos.length ? '<button class="btn dk sm" id="pq-vender">Vender un paquete</button>' : ''}</div>`;
+    h += P.tipos.length ? P.tipos.map(x => `<div class="rs ${x.activo ? '' : 'off'}"><div class="rf">📦</div><div class="rb"><b>${esc(x.nombre)}</b>${x.activo ? '' : ' <span class="chip off">No se vende</span>'}<small>${x.sesiones} sesiones de ${esc(x.servicio || '—')} · ${money(x.precio)}${x.vence_dias ? ' · vence a los ' + x.vence_dias + ' días' : ''}</small></div><div class="ra"><button class="btn gh sm" data-pt="${esc(x.id)}">Editar</button></div></div>`).join('') : '<div class="empty">Ej: "5 masajes descontracturantes" a un precio especial. El cliente paga una vez y en cada turno se le descuenta una sesión.</div>';
+    if (P.activos.length) h += `<div class="lbl" style="margin:12px 0 6px">CLIENTES CON PAQUETE</div>` + P.activos.map(x => `<div class="rs"><div class="rf av" style="background:var(--c)">${esc((x.cliente || '?')[0].toUpperCase())}</div><div class="rb"><b>${esc(x.cliente)}</b><small>${esc(x.nombre)} · usó ${x.usadas} de ${x.sesiones}${x.vence ? ' · vence ' + esc(diaTxt(x.vence)) : ''}</small></div><div class="ra"><button class="btn gh sm" data-ficha="${esc(x.clave)}">Ver ficha</button></div></div>`).join('');
+    h += `<div class="sec-t" style="margin-top:22px">🎁 Gift cards<span class="sp"></span><button class="btn dk sm" id="gc-nueva">Vender gift card</button></div>`;
+    h += P.giftcards.length ? P.giftcards.map(g => `<div class="rs ${g.saldo ? '' : 'off'}"><div class="rf">🎁</div><div class="rb"><b>${esc(g.codigo)}</b> <span class="chip ${g.saldo ? 'c-ok' : 'off'}">queda ${money(g.saldo)} de ${money(g.monto)}</span><small>${g.para ? 'Para ' + esc(g.para) : ''}${g.de ? ' · de ' + esc(g.de) : ''}${g.vence ? ' · vence ' + esc(diaTxt(g.vence)) : ''}</small></div><div class="ra"><button class="btn gh sm" data-gcw="${esc(g.codigo)}" data-m="${g.saldo}" data-p="${esc(g.para)}">💬 Compartir</button></div></div>`).join('') : '<div class="empty">Una gift card tiene un código y un saldo. Al cobrar un turno elegís "Gift card", ponés el código y se descuenta solo.</div>';
+    box.innerHTML = h;
+    $$('[data-ficha]', box).forEach(b => b.onclick = () => ficha(b.dataset.ficha));
+    const nn = $('#pq-nuevo'); if (nn) nn.onclick = () => tipoPaquete(null);
+    $$('[data-pt]', box).forEach(b => b.onclick = () => tipoPaquete(P.tipos.find(x => x.id === b.dataset.pt)));
+    const vd = $('#pq-vender'); if (vd) vd.onclick = () => venderPaquete(tipos);
+    $('#gc-nueva').onclick = nuevaGift;
+    $$('[data-gcw]', box).forEach(b => b.onclick = () => compartirGift(b.dataset.gcw, +b.dataset.m, b.dataset.p));
+  }
+  const MED4 = () => ['efectivo', 'transferencia', 'tarjeta', 'mercadopago'].map(k => `<option value="${k}">${MTX[k]}</option>`).join('');
+  function tipoPaquete(x) {
+    const nu = !x; x = x || { nombre: '', servicio_id: '', sesiones: 5, precio: '', vence_dias: 90, activo: true };
+    const m = modal(`<h2>${nu ? 'Crear paquete' : 'Editar paquete'}</h2><form novalidate><label class="fld"><span>Nombre</span><input name="n" maxlength="60" value="${esc(x.nombre)}" placeholder="Ej: 5 masajes"></label>
+      <label class="fld"><span>Servicio</span><select name="s">${D.servicios.filter(s => s.activo).map(s => `<option value="${esc(s.id)}" ${s.id === x.servicio_id ? 'selected' : ''}>${esc(s.nombre)} · ${money(s.precio)}</option>`).join('')}</select></label>
+      <div class="two"><label class="fld"><span>Sesiones</span><input name="se" inputmode="numeric" value="${x.sesiones}"></label><label class="fld"><span>Precio del paquete</span><input name="p" inputmode="numeric" value="${x.precio}"></label></div>
+      <label class="fld"><span>Vence</span><select name="v">${opts([0, 30, 60, 90, 180, 365], x.vence_dias, d => d ? 'A los ' + d + ' días de comprarlo' : 'No vence')}</select></label>
+      ${nu ? '' : `<label class="chk2"><input type="checkbox" name="a" ${x.activo ? 'checked' : ''}> Se sigue vendiendo</label>`}
+      <div class="mact"><button type="button" class="btn gh" data-x>Cancelar</button><button class="btn dk">Guardar</button></div></form>`);
+    m.querySelector('[data-x]').onclick = () => m.remove();
+    const f = m.querySelector('form');
+    f.onsubmit = async e => { e.preventDefault(); const num = z => +String(z).replace(/\D/g, '') || 0; try { await rpc('tur_dueno_paquete_tipo', { p_local: id, p: { id: nu ? null : x.id, nombre: f.n.value, servicio_id: f.s.value, sesiones: num(f.se.value), precio: num(f.p.value), vence_dias: +f.v.value, activo: nu ? true : f.a.checked } }); m.remove(); toast('Guardado ✔'); ePaquetes(); } catch (y) { toast(y.message); } };
+  }
+  function venderPaquete(tipos) {
+    const m = modal(`<h2>Vender un paquete</h2><form novalidate><label class="fld"><span>Paquete</span><select name="t">${tipos.map(x => `<option value="${esc(x.id)}">${esc(x.nombre)} · ${money(x.precio)}</option>`).join('')}</select></label>
+      <div class="two"><label class="fld"><span>Nombre del cliente</span><input name="n" maxlength="40"></label><label class="fld"><span>Celular (con el que saca turno)</span><input name="t2" inputmode="tel" maxlength="20"></label></div>
+      <label class="fld"><span>Cómo pagó</span><select name="me">${MED4()}</select></label><div class="mact"><button type="button" class="btn gh" data-x>Cancelar</button><button class="btn dk">Vender</button></div></form>`);
+    m.querySelector('[data-x]').onclick = () => m.remove();
+    const f = m.querySelector('form');
+    f.onsubmit = async e => { e.preventDefault(); try { await rpc('tur_dueno_paquete_vender', { p_local: id, p: { tipo_id: f.t.value, nombre: f.n.value, tel: f.t2.value, medio: f.me.value } }); m.remove(); toast('Paquete vendido ✔'); ePaquetes(); } catch (y) { toast(y.message); } };
+  }
+  function nuevaGift() {
+    const m = modal(`<h2>Vender gift card</h2><form novalidate><div class="two"><label class="fld"><span>Monto</span><input name="mo" inputmode="numeric" placeholder="Ej: 20000"></label><label class="fld"><span>Cómo pagó</span><select name="me">${MED4()}</select></label></div>
+      <div class="two"><label class="fld"><span>Para (opcional)</span><input name="pa" maxlength="40"></label><label class="fld"><span>De parte de (opcional)</span><input name="de" maxlength="40"></label></div>
+      <label class="fld"><span>Vence</span><select name="v">${opts([0, 90, 180, 365], 180, d => d ? 'A los ' + d + ' días' : 'No vence')}</select></label><div class="mact"><button type="button" class="btn gh" data-x>Cancelar</button><button class="btn dk">Crear</button></div></form>`);
+    m.querySelector('[data-x]').onclick = () => m.remove();
+    const f = m.querySelector('form');
+    f.onsubmit = async e => {
+      e.preventDefault(); const mo = +String(f.mo.value).replace(/\D/g, '') || 0;
+      try { const r = await rpc('tur_dueno_giftcard', { p_local: id, p: { monto: mo, medio: f.me.value, para: f.pa.value, de: f.de.value, vence_dias: +f.v.value } }); m.remove(); toast('Gift card ' + r.codigo + ' creada ✔'); await ePaquetes(); compartirGift(r.codigo, mo, f.pa.value); } catch (y) { toast(y.message); }
+    };
+  }
+  function compartirGift(cod, monto, para) {
+    const txt = `🎁 ${para ? '¡' + para + ', te regalaron' : 'Te regalaron'} una gift card de ${money(monto)} en ${D.local.nombre}!\nCódigo: ${cod}\nSacá tu turno acá: ${linkReservas(D.local.slug)} y mostrá el código cuando vengas.`;
+    const m = modal(`<h2>Gift card ${esc(cod)}</h2><div class="gcard" style="--c:${esc(D.local.color)}"><small>${esc(D.local.nombre)}</small><b>${money(monto)}</b><span>${esc(cod)}</span>${para ? `<em>Para ${esc(para)}</em>` : ''}</div><p class="sub" style="margin:12px 0">Mandale este mensaje a quien la regala, o sacale captura a la tarjeta.</p><div class="lnk" style="white-space:pre-line">${esc(txt)}</div>
+      <div class="mact"><button type="button" class="btn gh" data-x>Cerrar</button><a class="btn dk" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">💬 Mandar por WhatsApp</a></div>`);
+    m.querySelector('[data-x]').onclick = () => m.remove();
+  }
+
+  const VISTAS = { agenda: [vAgenda, eAgenda], clientes: [vClientes, eClientes], caja: [vCaja, eCaja], reportes: [vReportes, eReportes], paquetes: [vPaquetes, ePaquetes],
+    servicios: [vServicios, eServicios], equipo: [vEquipo, eEquipo], bloqueos: [vBloqueos, eBloqueos], pagina: [vPagina, ePagina] };
 
   window.FID_RESERVAS = { montar };
 })();
