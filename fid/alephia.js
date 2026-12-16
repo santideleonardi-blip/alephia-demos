@@ -4,7 +4,7 @@
   const { $, $$, esc, money, rpc, toast, linkCartel } = FID;
   const A = window.FID_ACCESO;
   const v = $('#v-adm');
-  const BTNS = { google: { t: 'Reseña en Google', i: '⭐' }, ig: { t: 'Instagram', i: '📸' }, wa: { t: 'WhatsApp', i: '💬' }, wifi: { t: 'Wi-Fi', i: '📶' } };
+  const BTNS = { google: { t: 'Reseña en Google', i: '⭐' }, ig: { t: 'Instagram', i: '📸' }, wa: { t: 'WhatsApp', i: '💬' }, wifi: { t: 'Wi-Fi', i: '📶' }, turnos: { t: 'Turnos (otro sistema)', i: '📅' } };
   const MODOS = { ninguno: { t: 'Sin puntos', i: '✖️' }, sellos: { t: 'Sellos', i: '🎟️' }, puntos: { t: 'Puntos', i: '💎' } };
   // Planes que vende Alephia: al elegir uno se cargan sus valores (después se pueden tocar)
   const PLANES = {
@@ -15,14 +15,15 @@
   const COLORS = ['#0f9d8a', '#2E6BDB', '#8B5E3C', '#C2185B', '#E2671E', '#6D4AFF', '#1F2937', '#15803D'];
   let L = [], filt = 'todos';
 
-  let P = { sistemas: [], clientes: [] }, tab = FID.store.get('adm-tab') || 'resumen';
+  let P = { sistemas: [], clientes: [] }, tab = FID.store.get('adm-tab') || 'resumen', T = { locales: [], carteles: [] };
+  const cargarT = async () => { try { T = await rpc('tur_admin'); } catch (e) { T = { locales: [], carteles: [] }; } };
 
   A.iniciar(async u => {
     try { [L, P] = await Promise.all([rpc('fid_admin'), rpc('adm_panel')]); }
     catch (e) { $('#none-mail').textContent = u.email; return A.show('v-none'); }
-    A.show('v-adm'); pintar();
+    await cargarT(); A.show('v-adm'); pintar();
   });
-  async function recargar() { [L, P] = await Promise.all([rpc('fid_admin'), rpc('adm_panel')]); pintar(); }
+  async function recargar() { [L, P] = await Promise.all([rpc('fid_admin'), rpc('adm_panel')]); await cargarT(); pintar(); }
 
   const hoy = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
   const parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -59,7 +60,7 @@
     let h = `<div class="adm-lay"><aside class="side"><div class="logo"><span>aleph<b>ia</b></span></div><small class="sdesc">Mis sistemas y clientes</small><nav class="snav">${items}</nav><button class="abtn sout" data-out>Salir</button></aside>
       <div class="drawer" id="drawer" hidden><div class="dpanel"><div class="dhd"><div class="logo"><span>aleph<b>ia</b></span></div><button class="abtn" id="b-dx" aria-label="Cerrar menú">✕</button></div><nav class="snav">${items}</nav><button class="abtn sout" data-out>Salir</button></div></div>
       <main class="amain"><div class="mtop"><button class="abtn burger" id="b-menu" aria-label="Abrir menú">☰</button><div class="logo"><span>aleph<b>ia</b></span></div><span class="mcur">${tab === 'resumen' ? '📊 Resumen' : esc(sisDe(tab).emoji + ' ' + sisDe(tab).nombre)}</span></div>`;
-    h += tab === 'resumen' ? vResumen(pc) : tab === 'fidelizacion' ? vFid() : vSistema(sisDe(tab));
+    h += tab === 'resumen' ? vResumen(pc) : tab === 'fidelizacion' ? vFid() : tab === 'turnos' ? vTurnos() + vSistema(sisDe(tab)) : vSistema(sisDe(tab));
     v.innerHTML = h + '</main></div>';
     const dr = $('#drawer');
     $('#b-menu').onclick = () => { dr.hidden = false; };
@@ -73,7 +74,7 @@
       try { const d = await rpc(c.fid ? 'fid_admin_pago' : 'adm_cliente_pago', c.fid ? { p_local: c.id } : { p_id: c.id }); toast('Pago registrado · próximo: ' + fmtD(d)); await recargar(); } catch (e) { toast(e.message); }
     });
     if (tab === 'fidelizacion') enlazarFid();
-    else if (tab !== 'resumen') enlazarSistema(sisDe(tab));
+    else if (tab !== 'resumen') { enlazarSistema(sisDe(tab)); if (tab === 'turnos') enlazarTurnos(); }
     else $$('[data-ir]', v).forEach(b => b.onclick = () => { tab = b.dataset.ir; FID.store.set('adm-tab', tab); pintar(); window.scrollTo(0, 0); });
   }
 
@@ -152,6 +153,55 @@
     };
   }
 
+  // ===== Turnero: locales con página de reservas =====
+  function vTurnos() {
+    const ls = T.locales || [];
+    return `<div class="stit"><h2>📅 Turnero · páginas de reservas</h2><small>Cada local tiene su página <b>/turnos/link</b>. Si está unido a un cartel, el dueño lo maneja desde la pestaña Reservas de su panel.</small><div class="sp"><button class="abtn amb" id="t-new">+ Nuevo turnero</button></div></div>
+      <div>${ls.map(l => `<div class="arow ${l.activo ? '' : 'off'}"><div class="nm"><div class="av" style="background:${esc(FID.colorOk(l.color))}">${esc(l.emoji)}</div><div><b>${esc(l.nombre)}</b><small>${[l.rubro ? esc(l.rubro) : '', l.profesionales + ' en el equipo', l.servicios + ' servicios', l.cartel ? '🏷️ Unido a ' + esc(l.cartel) : 'Sin cartel', l.duenos.length ? esc(l.duenos.join(', ')) : l.invitados.length ? 'Invitado: ' + esc(l.invitados.join(', ')) : (l.cartel ? '' : 'Sin dueño')].filter(Boolean).join(' · ')}</small></div></div>
+        <div class="pay"><b>${l.proximos} por venir</b><small style="color:#8c8a9b;display:block">${l.mes} en los últimos 30 días</small></div>
+        <button class="sw ${l.activo ? 'on' : ''}" data-tsw="${esc(l.id)}"><span class="t"></span>${l.activo ? 'Activo' : 'Pausado'}</button>
+        <div class="ac"><button data-ted="${esc(l.id)}">Editar</button><a href="${esc(FID.C.sitio + '/turnos/' + l.slug)}" target="_blank" rel="noopener">Ver</a></div></div>`).join('') || '<div class="empty" style="border-color:#33354d">Todavía no hay turneros. Tocá “+ Nuevo turnero”.</div>'}</div>
+      <p class="note">El dueño entra al mismo panel de los carteles (<b>${esc(FID.C.sitio.replace(/^https:\/\//, ''))}/fid/panel.html</b>) y carga sus servicios, equipo, horarios y estilo. Abajo podés llevar la mensualidad del turnero como cualquier sistema.</p>`;
+  }
+  function enlazarTurnos() {
+    $('#t-new').onclick = () => editarTurnero(null);
+    $$('[data-ted]', v).forEach(b => b.onclick = () => editarTurnero(T.locales.find(x => x.id === b.dataset.ted)));
+    $$('[data-tsw]', v).forEach(b => b.onclick = async () => { const l = T.locales.find(x => x.id === b.dataset.tsw); try { await rpc('tur_admin_guardar', { p: { id: l.id, nombre: l.nombre, rubro: l.rubro, activo: !l.activo } }); toast(l.nombre + (l.activo ? ' pausado' : ' activado ✔')); await recargar(); } catch (e) { toast(e.message); } });
+  }
+  function editarTurnero(l) {
+    const nu = !l; l = l || { nombre: '', rubro: '', emoji: '💅', color: '#db2777', wa: '', direccion: '', fid_local_id: null, duenos: [], invitados: [] };
+    let col = l.color;
+    const libres = (T.carteles || []).filter(c => c.id === l.fid_local_id || !(T.locales || []).some(x => x.fid_local_id === c.id));
+    const m = modal(`<h2>${nu ? 'Nuevo turnero' : 'Editar ' + esc(l.nombre)}</h2><form id="f-t" novalidate>
+      <div class="two"><label class="fld"><span>Negocio</span><input name="nombre" maxlength="60" value="${esc(l.nombre)}"></label><label class="fld"><span>Rubro</span><input name="rubro" maxlength="40" value="${esc(l.rubro)}" placeholder="Ej: Estética"></label></div>
+      ${nu ? `<label class="fld"><span>Link de la página</span><input name="slug" maxlength="40" placeholder="ej: estetica-sofi"></label>` : ''}
+      <div class="two"><label class="fld"><span>Emoji</span><input name="emoji" maxlength="8" value="${esc(l.emoji)}"></label><label class="fld"><span>WhatsApp del local</span><input name="wa" inputmode="tel" maxlength="20" value="${esc(l.wa)}"></label></div>
+      <label class="fld"><span>Dirección</span><input name="dir" maxlength="120" value="${esc(l.direccion)}"></label>
+      <span class="lbl">Color</span><div class="cols" style="margin:6px 0 14px">${COLORS.concat(['#db2777', '#a855f7']).map(c => `<button type="button" data-c="${c}" class="${c === col ? 'on' : ''}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}</div>
+      <label class="fld"><span>Unir al cartel de…</span><select name="fid"><option value="">Sin cartel</option>${libres.map(c => `<option value="${esc(c.id)}" ${c.id === l.fid_local_id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>
+      <p class="sub" style="font-size:12.5px;margin:-6px 0 12px">Unido a un cartel: el dueño de ese cartel maneja las reservas desde su mismo panel y el cartel muestra "Sacá tu turno".</p>
+      <label class="fld"><span>Email del dueño (si no tiene cartel)</span><input name="email" type="email" placeholder="dueña@mail.com"></label>
+      ${l.duenos.length || l.invitados.length ? `<p class="sub" style="font-size:12.5px;margin:-6px 0 12px">Ya pueden entrar: ${esc(l.duenos.concat(l.invitados).join(', '))}</p>` : ''}
+      ${nu ? '<label class="chk2" style="display:flex;gap:8px;align-items:center;font-weight:800;margin-bottom:12px"><input type="checkbox" name="ej"> Cargar servicios y equipo de ejemplo (estética)</label>' : ''}
+      <div class="mact">${nu ? '' : '<button type="button" class="btn gh" id="t-del" style="margin-right:auto;color:var(--bad)">Eliminar</button>'}<button type="button" class="btn gh" id="t-cn">Cancelar</button><button class="btn dk">${nu ? 'Crear' : 'Guardar'}</button></div></form>`);
+    const f = m.querySelector('form');
+    if (nu) f.nombre.oninput = () => { if (!f.slug.dataset.tocado) f.slug.value = slugDe(f.nombre.value); };
+    if (nu) f.slug.oninput = () => { f.slug.dataset.tocado = 1; };
+    $$('[data-c]', f).forEach(b => b.onclick = () => { col = b.dataset.c; $$('[data-c]', f).forEach(x => x.classList.toggle('on', x === b)); });
+    m.querySelector('#t-cn').onclick = () => m.remove();
+    const del = m.querySelector('#t-del');
+    if (del) del.onclick = async () => { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = '¿Seguro? Se borran sus turnos. Tocá de nuevo'; return; } try { await rpc('tur_admin_borrar', { p_id: l.id }); m.remove(); toast('Turnero eliminado'); await recargar(); } catch (e) { toast(e.message); } };
+    f.onsubmit = async e => {
+      e.preventDefault();
+      if (f.nombre.value.trim().length < 2) return toast('Escribí el nombre del negocio');
+      if (nu && !/^[a-z0-9-]{3,40}$/.test(f.slug.value)) return toast('El link: solo minúsculas, números y guiones (3 a 40)');
+      try {
+        await rpc('tur_admin_guardar', { p: { id: nu ? null : l.id, slug: nu ? f.slug.value : undefined, nombre: f.nombre.value, rubro: f.rubro.value, emoji: f.emoji.value, color: col, wa: f.wa.value, direccion: f.dir.value, fid_local_id: f.fid.value || null, email_dueno: f.email.value, ejemplo: nu && f.ej.checked } });
+        m.remove(); toast(nu ? 'Turnero creado ✔' : 'Guardado ✔'); await recargar();
+      } catch (x) { toast(x.message); }
+    };
+  }
+
   // ===== Carteles NFC + QR =====
   function vFid() {
     const act = L.filter(l => l.activo), venc = L.filter(l => vencInfo(l).late);
@@ -186,7 +236,7 @@
   function editar(l) {
     const nu = !l; const d = new Date(); d.setDate(d.getDate() + 30);
     l = l || { plan: 'intermedio', nombre: '', rubro: '', emoji: '🏪', color: COLORS[0], modo: 'ninguno', btn: { google: { on: true }, ig: { on: false, user: '' }, wa: { on: false, num: '' }, wifi: { on: false, red: '', clave: '' } }, review: '', destino: 'pagina', destino_url: '', precio: 0, vence: d.toISOString().slice(0, 10), sellos: { premio: '' }, duenos: [], invitados: [] };
-    let col = l.color; const B = l.btn;
+    let col = l.color; const B = l.btn; const TB = B.turnos || { on: false, url: '' };
     const m = modal(`<h2>${nu ? 'Nuevo cliente' : 'Editar ' + esc(l.nombre)}</h2><form id="f-ed" novalidate>
       <div class="two"><label class="fld"><span>Negocio</span><input name="nombre" maxlength="60" value="${esc(l.nombre)}"></label><label class="fld"><span>Rubro</span><input name="rubro" maxlength="40" value="${esc(l.rubro)}" placeholder="Ej: Barbería"></label></div>
       ${nu ? `<label class="fld"><span>Link del cartel (no se puede cambiar después)</span><input name="slug" maxlength="40" placeholder="ej: barberia-navaja"><small class="sub" id="slug-prev" style="font-size:12px"></small></label>` : `<p class="sub" style="margin:-4px 0 12px">Link: ${esc(linkCartel(l.slug, l.toque))}</p>`}
@@ -199,7 +249,8 @@
        <div class="tog"><label><input type="checkbox" name="b_ig" ${B.ig.on ? 'checked' : ''}>📸 Instagram</label><div class="tf" ${B.ig.on ? '' : 'hidden'}><input name="ig_user" maxlength="120" value="${esc(B.ig.user)}" placeholder="usuario o link de Instagram"></div></div>
        <div class="tog"><label><input type="checkbox" name="b_wa" ${B.wa.on ? 'checked' : ''}>💬 WhatsApp</label><div class="tf" ${B.wa.on ? '' : 'hidden'}><input name="wa_num" inputmode="tel" maxlength="20" value="${esc(B.wa.num)}" placeholder="Número, ej: 351 555 1234"></div></div>
        <div class="tog"><label><input type="checkbox" name="b_wifi" ${B.wifi.on ? 'checked' : ''}>📶 Wi-Fi</label><div class="tf" ${B.wifi.on ? '' : 'hidden'}><input name="wf_red" maxlength="32" value="${esc(B.wifi.red)}" placeholder="Nombre de la red"><input name="wf_clave" maxlength="63" value="${esc(B.wifi.clave)}" placeholder="Clave"></div></div>
-      </div>
+       <div class="tog"><label><input type="checkbox" name="b_turnos" ${TB.on ? 'checked' : ''}>📅 Turnos (otro sistema)</label><div class="tf" ${TB.on ? '' : 'hidden'}><input name="tu_url" type="url" maxlength="400" value="${esc(TB.url)}" placeholder="Link del sistema de turnos que ya usa: https://…"></div></div>
+      </div><p class="sub" style="font-size:12.5px;margin:-6px 0 12px">Si el local tiene el turnero de Alephia, el botón "Sacá tu turno" aparece solo: unilo desde 📅 Turnos.</p>
       <span class="lbl">Puntos</span>
       <div class="modes" style="margin-top:6px">${Object.entries(MODOS).map(([k, x]) => `<label><input type="radio" name="modo" value="${k}" ${l.modo === k ? 'checked' : ''}><i>${x.i}</i>${k === 'puntos' ? 'Puntos' : x.t}</label>`).join('')}</div>
       <label class="fld" id="fs-premio" ${l.modo === 'sellos' ? '' : 'hidden'}><span>Premio de la tarjeta (el dueño lo puede cambiar)</span><input name="premio" maxlength="60" value="${esc(l.sellos.premio)}" placeholder="Ej: Un café gratis"></label>
@@ -252,13 +303,13 @@
       e.preventDefault();
       const on = k => f['b_' + k].checked;
       if (!f.nombre.value.trim()) return toast('Escribí el nombre del negocio');
-      if (!['google', 'ig', 'wa', 'wifi'].some(on) && f.modo.value === 'ninguno' && f.destino.value !== 'link') return toast('Elegí al menos un botón o los puntos');
+      if (!['google', 'ig', 'wa', 'wifi', 'turnos'].some(on) && f.modo.value === 'ninguno' && f.destino.value !== 'link') return toast('Elegí al menos un botón o los puntos');
       if (on('google') && !/^https:\/\//.test(f.review.value.trim())) return toast('Pegá el link de reseñas de Google (empieza con https://)');
       if (f.plan.value === 'base' && f.destino.value === 'link' && !f.destino_url.value.trim()) f.destino_url.value = f.review.value.trim();
       if (f.destino.value === 'link' && !/^https:\/\//.test(f.destino_url.value.trim())) return toast(f.plan.value === 'base' ? 'Pegá el link de reseñas de Google: el cartel lleva directo ahí' : 'El link tiene que empezar con https://');
       const p = {
         plan: f.plan.value, nombre: f.nombre.value.trim(), rubro: f.rubro.value.trim(), emoji: f.emoji.value.trim(), color: col, modo: f.modo.value,
-        btn: { google: { on: on('google') }, ig: { on: on('ig'), user: f.ig_user.value.trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '').replace(/[/?#].*$/, '').replace(/^@/, '') }, wa: { on: on('wa'), num: f.wa_num.value }, wifi: { on: on('wifi'), red: f.wf_red.value.trim(), clave: f.wf_clave.value } },
+        btn: { google: { on: on('google') }, ig: { on: on('ig'), user: f.ig_user.value.trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '').replace(/[/?#].*$/, '').replace(/^@/, '') }, wa: { on: on('wa'), num: f.wa_num.value }, wifi: { on: on('wifi'), red: f.wf_red.value.trim(), clave: f.wf_clave.value }, turnos: { on: on('turnos'), url: f.tu_url.value.trim() } },
         review: on('google') ? f.review.value.trim() : '', destino: f.destino.value, destino_url: f.destino.value === 'link' ? f.destino_url.value.trim() : '',
         precio: +f.precio.value.replace(/\D/g, '') || 0, vence: f.vence.value || null, sellos_premio: f.premio.value.trim(), email_dueno: f.email.value.trim(), wa_dueno: f.wa_dueno.value, notas: f.notas.value
       };

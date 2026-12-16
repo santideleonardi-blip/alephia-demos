@@ -49,28 +49,31 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, user_json(u, r[0]))
         if p == '/fid/config.js':
             return self.send(200, f"window.FID_CFG={{url:'http://localhost:{PORT}',key:'sb_publishable_test',sitio:'http://localhost:{PORT}'}};".encode(), 'application/javascript')
-        m = re.match(r'^/storage/v1/object/public/fid-imagenes/(.+)$', p)
+        m = re.match(r'^/storage/v1/object/public/((?:fid|tur)-imagenes)/(.+)$', p)
         if m:
-            f = os.path.join('/tmp/fidt/storage', m.group(1))
+            f = os.path.join('/tmp/fidt/storage', m.group(1), m.group(2))
             if not os.path.isfile(f): return self.send(404, b'no', 'text/plain')
             return self.send(200, open(f,'rb').read(), 'image/jpeg')
         if re.match(r'^/r/[a-z0-9-]+/?$', p): p = '/fid/cartel.html'
         elif re.match(r'^/caja(/[a-z0-9-]+)?/?$', p): p = '/fid/caja.html'
+        elif re.match(r'^/turnos/[a-z0-9-]+/?$', p): p = '/tur/reservar.html'
         f = os.path.normpath(ROOT + p)
         if not f.startswith(ROOT) or not os.path.isfile(f): return self.send(404, b'no', 'text/plain')
         ct = {'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'}.get(os.path.splitext(f)[1], 'application/octet-stream')
         self.send(200, open(f, 'rb').read(), ct)
 
     def do_DELETE(self):
-        if self.path.startswith('/storage/v1/object/fid-imagenes'):
+        mb = re.match(r'^/storage/v1/object/((?:fid|tur)-imagenes)', self.path)
+        if mb:
+            bk = mb.group(1); fnp = 'fid_imagen_permitida' if bk == 'fid-imagenes' else 'tur_imagen_permitida'
             b = self.body(); uid = self.uid(); out = []
             for name in b.get('prefixes', []):
                 with conn() as c, c.cursor() as k:
                     k.execute("select set_config('t.uid', %s, true)", (uid or '',)); k.execute('set local role authenticated')
-                    k.execute("select public.fid_imagen_permitida(%s)", (name,))
+                    k.execute(f"select public.{fnp}(%s)", (name,))
                     if k.fetchone()[0]:
-                        k.execute('reset role'); k.execute("delete from storage.objects where bucket_id='fid-imagenes' and name=%s", (name,))
-                        try: os.remove('/tmp/fidt/storage/' + name)
+                        k.execute('reset role'); k.execute("delete from storage.objects where bucket_id=%s and name=%s", (bk, name))
+                        try: os.remove('/tmp/fidt/storage/' + bk + '/' + name)
                         except OSError: pass
                         out.append({'name': name})
             return self.send(200, out)
@@ -94,9 +97,9 @@ class H(BaseHTTPRequestHandler):
             uid = str(r[0])
             return self.send(200, {'access_token':jwt(uid, b['email']),'token_type':'bearer','expires_in':3600,'expires_at':int(time.time())+3600,'refresh_token':'r-'+uid,'user':user_json(uid, b['email'])})
         if p == '/auth/v1/logout': return self.send(204)
-        m = re.match(r'^/storage/v1/object/fid-imagenes/(.+)$', p)
+        m = re.match(r'^/storage/v1/object/((?:fid|tur)-imagenes)/(.+)$', p)
         if m:
-            name = m.group(1); uid = self.uid()
+            bk = m.group(1); name = m.group(2); uid = self.uid(); fnp = 'fid_imagen_permitida' if bk == 'fid-imagenes' else 'tur_imagen_permitida'
             n = int(self.headers.get('Content-Length') or 0); data = self.rfile.read(n)
             ct = self.headers.get('Content-Type','')
             if ct.startswith('multipart/form-data'):
@@ -107,17 +110,17 @@ class H(BaseHTTPRequestHandler):
             try:
                 with conn() as c, c.cursor() as k:
                     k.execute('set local role authenticated'); k.execute("select set_config('t.uid', %s, true)", (uid or '',))
-                    k.execute("select public.fid_imagen_permitida(%s)", (name,))
+                    k.execute(f"select public.{fnp}(%s)", (name,))
                     if not k.fetchone()[0]: return self.send(403, {'message':'new row violates row-level security policy','statusCode':'403','error':'Unauthorized'})
-                    k.execute("insert into storage.objects(bucket_id,name) values ('fid-imagenes',%s)", (name,))
+                    k.execute("insert into storage.objects(bucket_id,name) values (%s,%s)", (bk, name))
             except psycopg2.Error as e:
                 return self.send(400, {'message': str(e)})
-            os.makedirs(os.path.dirname('/tmp/fidt/storage/' + name), exist_ok=True); open('/tmp/fidt/storage/' + name, 'wb').write(data)
-            return self.send(200, {'Key': 'fid-imagenes/' + name, 'Id': name})
+            os.makedirs(os.path.dirname('/tmp/fidt/storage/' + bk + '/' + name), exist_ok=True); open('/tmp/fidt/storage/' + bk + '/' + name, 'wb').write(data)
+            return self.send(200, {'Key': bk + '/' + name, 'Id': name})
         if p == '/auth/v1/signup':
             return self.send(200, user_json('00000000-0000-0000-0000-0000000000ff', b.get('email')))
         if p == '/auth/v1/recover': return self.send(200, {})
-        m = re.match(r'^/rest/v1/rpc/((?:fid|adm)_[a-z_]+)$', p)
+        m = re.match(r'^/rest/v1/rpc/((?:fid|adm|tur)_[a-z_]+)$', p)
         if not m: return self.send(404, {'message':'no'})
         fn = m.group(1); uid = self.uid()
         try:

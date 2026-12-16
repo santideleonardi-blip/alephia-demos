@@ -1,0 +1,42 @@
+# Panel del dueño: cartel + reservas (agenda, servicios, equipo, bloqueos, página)
+import asyncio, sys
+from playwright.async_api import async_playwright
+B = 'http://localhost:8790'; S = '/tmp/fidt/shots/'; errs = []
+W = int(sys.argv[1]) if len(sys.argv) > 1 else 1100
+async def main():
+  async with async_playwright() as p:
+    br = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
+    a = await (await br.new_context(viewport={'width': W, 'height': 900})).new_page()
+    a.on('pageerror', lambda e: errs.append(str(e))); a.on('console', lambda m: m.type == 'error' and errs.append(m.text))
+    await a.goto(B + '/fid/panel.html'); await a.wait_for_timeout(500)
+    await a.fill('#lg-mail', 'duena@barberia.com'); await a.fill('#lg-pw', 'Prueba1234'); await a.click('#lg-go'); await a.wait_for_timeout(1200)
+    await a.screenshot(path=S + f'p1-cartel-{W}.png')
+    await a.click('[data-ptab=reservas]'); await a.wait_for_timeout(1000)
+    await a.screenshot(path=S + f'p2-agenda-{W}.png', full_page=True)
+    # anotar un turno
+    await a.click('#r-nuevo'); await a.wait_for_timeout(300)
+    await a.fill('#f-an input[name=n]', 'Marta'); await a.fill('#f-an input[name=h]', '11:00')
+    await a.click('#f-an button.dk'); await a.wait_for_timeout(900)
+    await a.screenshot(path=S + f'p3-agenda2-{W}.png', full_page=True)
+    await a.click('[data-sub=servicios]'); await a.wait_for_timeout(500)
+    await a.screenshot(path=S + f'p4-servicios-{W}.png', full_page=True)
+    await a.locator('[data-ed]').nth(3).click(); await a.wait_for_timeout(400)
+    await a.screenshot(path=S + f'p5-servicio-ed-{W}.png')
+    await a.set_input_files('#s-file', '/tmp/fidt/foto.jpg'); await a.wait_for_timeout(900)
+    await a.click('#f-s button.dk'); await a.wait_for_timeout(900)
+    await a.click('[data-sub=equipo]'); await a.wait_for_timeout(500)
+    await a.screenshot(path=S + f'p6-equipo-{W}.png', full_page=True)
+    await a.locator('[data-ed]').first.click(); await a.wait_for_timeout(400)
+    await a.screenshot(path=S + f'p7-prof-ed-{W}.png', full_page=True)
+    await a.click('#f-p button.dk'); await a.wait_for_timeout(800)
+    await a.click('[data-sub=bloqueos]'); await a.wait_for_timeout(500)
+    await a.fill('#f-b input[name=m]', 'Feriado'); await a.click('#f-b button.dk'); await a.wait_for_timeout(800)
+    await a.screenshot(path=S + f'p8-bloqueos-{W}.png', full_page=True)
+    await a.click('[data-sub=pagina]'); await a.wait_for_timeout(500)
+    await a.click('[data-c="#0f9d8a"]'); await a.click('.rtemas label:nth-child(2)'); await a.fill('#f-pg input[name=es]', 'Uñas que duran')
+    await a.set_input_files('[data-img=portada]', '/tmp/fidt/foto.jpg'); await a.wait_for_timeout(1200)
+    await a.click('#f-pg button.dk'); await a.wait_for_timeout(900)
+    await a.screenshot(path=S + f'p9-pagina-{W}.png', full_page=True)
+    await br.close()
+  print('ERRORES', errs)
+asyncio.run(main())

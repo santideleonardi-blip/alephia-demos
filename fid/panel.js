@@ -4,20 +4,41 @@
   const { $, $$, esc, money, rpc, toast, setColor, store, fecha, linkCartel } = FID;
   const A = window.FID_ACCESO;
   const v = $('#v-dueno');
-  let locs = [], loc = null, D = null;
+  let locs = [], loc = null, D = null, negs = [], neg = null, tab = store.get('fid-dueno-tab') || 'cartel';
 
   A.iniciar(async u => {
     try { await rpc('fid_reclamar'); } catch (e) {}
+    try { await rpc('tur_reclamar'); } catch (e) {}
     locs = await rpc('fid_mis_locales') || [];
-    if (!locs.length) { $('#none-mail').textContent = u.email; return A.show('v-none'); }
+    let tl = []; try { tl = await rpc('tur_mis_locales') || []; } catch (e) {}
+    // Cada negocio: su cartel, su turnero, o los dos
+    negs = locs.map(l => ({ id: l.id, nombre: l.nombre, fid: l, tur: tl.find(t => t.fid_local_id === l.id) || null }))
+      .concat(tl.filter(t => !locs.some(l => l.id === t.fid_local_id)).map(t => ({ id: t.id, nombre: t.nombre, fid: null, tur: t })));
+    if (!negs.length) { $('#none-mail').textContent = u.email; return A.show('v-none'); }
     const lastId = store.get('fid-dueno-local');
-    loc = locs.find(l => l.id === lastId) || locs[0];
+    neg = negs.find(n => n.id === lastId) || negs[0];
     await cargar();
   });
 
   async function cargar() {
+    if (!neg.fid) tab = 'reservas'; else if (!neg.tur) tab = 'cartel';
+    loc = neg.fid;
+    if (tab === 'reservas') { A.show('v-dueno'); return window.FID_RESERVAS.montar(v, neg.tur.id, { cabecera, enlazar: enlazarComun }); }
     D = await rpc('fid_dueno', { p_local: loc.id });
     A.show('v-dueno'); pintar();
+  }
+
+  // Encabezado compartido por "Cartel" y "Reservas"
+  function cabecera(o) {
+    const conCaja = tab === 'cartel' && D && D.local && D.local.modo !== 'ninguno';
+    let h = `<div class="pnl"><div class="pnl-hd"><div class="av ${o.logo ? 'conlogo' : ''}">${o.logo ? `<img src="${esc(o.logo)}" alt="">` : esc(o.emoji)}</div><div><h1>${esc(o.nombre)}</h1><small>Panel del dueño</small></div><div class="sp" style="display:flex;gap:8px;flex-wrap:wrap">${negs.length > 1 ? `<select id="pick" class="btn gh sm">${negs.map(x => `<option value="${esc(x.id)}" ${x.id === neg.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}${conCaja ? '<button class="btn gh sm" id="b-caja">Abrir la caja</button>' : ''}<button class="btn gh sm" id="b-salir">Salir</button></div></div>`;
+    if (neg.fid && neg.tur) h += `<div class="ptabs"><button data-ptab="cartel" class="${tab === 'cartel' ? 'on' : ''}">🏷️ Cartel</button><button data-ptab="reservas" class="${tab === 'reservas' ? 'on' : ''}">📅 Reservas</button></div>`;
+    return h;
+  }
+  function enlazarComun() {
+    $('#b-salir').onclick = () => A.salir();
+    const pk = $('#pick'); if (pk) pk.onchange = async () => { neg = negs.find(x => x.id === pk.value); store.set('fid-dueno-local', neg.id); await cargar(); };
+    $$('[data-ptab]', v).forEach(b => b.onclick = async () => { tab = b.dataset.ptab; store.set('fid-dueno-tab', tab); await cargar(); window.scrollTo(0, 0); });
   }
 
   function avisos() {
@@ -39,7 +60,7 @@
     setColor(v, l.color); document.title = l.nombre + ' · Panel';
     const mx = Math.max(1, ...D.semana.map(d => d.n));
     const dia = d => new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'short' }).slice(0, 3);
-    let h = `<div class="pnl"><div class="pnl-hd"><div class="av ${FID.img(l.logo) ? 'conlogo' : ''}">${FID.img(l.logo) ? `<img src="${esc(FID.img(l.logo))}" alt="">` : esc(l.emoji)}</div><div><h1>${esc(l.nombre)}</h1><small>Panel del dueño</small></div><div class="sp" style="display:flex;gap:8px;flex-wrap:wrap">${locs.length > 1 ? `<select id="pick" class="btn gh sm">${locs.map(x => `<option value="${esc(x.id)}" ${x.id === loc.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}${conPts ? '<button class="btn gh sm" id="b-caja">Abrir la caja</button>' : ''}<button class="btn gh sm" id="b-salir">Salir</button></div></div>`;
+    let h = cabecera({ nombre: l.nombre, logo: FID.img(l.logo), emoji: l.emoji });
     if (!l.activo) h += `<div class="paused">⏸ El servicio está pausado: tus clientes no ven la página. Hablá con Alephia para reactivarlo.</div>`;
     // Recordatorio de la mensualidad: desde 3 días antes. Nunca se corta solo.
     if (l.activo && +l.precio > 0 && l.vence) {
@@ -54,6 +75,7 @@
     h += `<div class="kpis"><div class="kpi"><b>${E.scan || 0}</b><span>Toques y escaneos (30 días)</span></div>`;
     if (B.google && B.google.on) h += `<div class="kpi"><b>${E.review || 0}</b><span>Fueron a dejar reseña</span></div>`;
     [['ig', 'Fueron a Instagram'], ['wa', 'Abrieron WhatsApp'], ['wifi', 'Pidieron el Wi-Fi']].forEach(([k, t]) => { if (B[k] && B[k].on) h += `<div class="kpi"><b>${E[k] || 0}</b><span>${t}</span></div>`; });
+    if (neg.tur || (B.turnos && B.turnos.on)) h += `<div class="kpi"><b>${E.turnos || 0}</b><span>Fueron a sacar turno</span></div>`;
     if (conPts) h += `<div class="kpi"><b>${D.clientes}</b><span>Clientes con tarjeta</span></div><div class="kpi"><b>${D.volvieron}</b><span>Volvieron más de una vez</span></div><div class="kpi"><b>${D.dados}</b><span>${s ? 'Sellos dados' : 'Puntos dados'} (30 días)</span></div><div class="kpi"><b>${D.premios}</b><span>Premios entregados</span></div>`;
     h += `</div><div class="sec-t">Toques y escaneos de la semana</div><div class="bars">${D.semana.map(d => `<div style="height:${d.n / mx * 100}%"><em>${d.n}</em><span>${dia(d.dia)}</span></div>`).join('')}</div>`;
     if (conPts) {
@@ -107,8 +129,7 @@
   function enlazar() {
     const l = D.local;
     FID.editorImagenes($('#imgs'), l, () => pintar());
-    $('#b-salir').onclick = () => A.salir();
-    const pk = $('#pick'); if (pk) pk.onchange = async () => { loc = locs.find(x => x.id === pk.value); store.set('fid-dueno-local', loc.id); await cargar(); };
+    enlazarComun();
     const bc = $('#b-caja');
     if (bc) bc.onclick = async () => { try { const r = await rpc('fid_dueno_caja', { p_local: l.id }); store.set('fid-caja-' + l.slug, r.token); location.href = '/caja/' + l.slug; } catch (e) { toast(e.message); } };
     $$('[data-del]', v).forEach(b => b.onclick = async () => {

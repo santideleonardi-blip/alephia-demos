@@ -1,0 +1,352 @@
+// Panel del dueño · sección Reservas (turnero). Lo usa panel.js cuando el local tiene turnero.
+(function () {
+  'use strict';
+  const { $, $$, esc, money, rpc, toast, setColor, store, C } = FID;
+  const TZ = 'America/Argentina/Cordoba';
+  const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const COLORES = ['#db2777', '#a855f7', '#7c3aed', '#2563eb', '#0f9d8a', '#16a34a', '#e2671e', '#b45309', '#8b5e3c', '#1f2937'];
+  const IMG_RE = /^(tur|fid)-imagenes\/[0-9a-f-]{36}\/(logo|portada|srv)-[a-z0-9]{6,24}\.jpg$/;
+  const img = p => IMG_RE.test(p || '') ? C.url + '/storage/v1/object/public/' + p : '';
+  const fotoSrv = f => f ? img('tur-imagenes/' + f) : '';
+  const dur = m => { m = +m || 0; const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + r : '') : r + ' min'; };
+  const hora = t => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TZ });
+  const diaTxt = s => { const [y, m, d] = s.split('-').map(Number); const x = new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); return x.charAt(0).toUpperCase() + x.slice(1); };
+  const sumar = (s, n) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n, 12)).toISOString().slice(0, 10); };
+  const diaDe = t => new Date(t).toLocaleDateString('en-CA', { timeZone: TZ });
+  const iso = (dia, hh) => dia + 'T' + hh + ':00-03:00';
+  const waNum = n => { n = String(n || '').replace(/\D/g, ''); if (n.length < 8) return ''; if (!n.startsWith('54')) n = '549' + n; return n; };
+  const linkReservas = slug => C.sitio + '/turnos/' + slug;
+  function modal(html) { const m = document.createElement('div'); m.className = 'modal rmodal'; m.innerHTML = `<div class="in">${html}</div>`; m.onclick = e => { if (e.target === m) m.remove(); }; document.body.appendChild(m); return m; }
+  const seguro = (b, txt) => { if (b.dataset.sure) return true; b.dataset.sure = 1; b.textContent = txt || '¿Seguro? Tocá de nuevo'; return false; };
+
+  let borrador = null, v = null, id = null, ctx = null, D = null, sub = store.get('tur-sub') || 'agenda', dia = null, vista = 'dia';
+
+  async function montar(contenedor, turId, c) {
+    v = contenedor; ctx = c;
+    if (id !== turId) { id = turId; dia = null; }
+    await cargar();
+  }
+  async function cargar() {
+    D = await rpc('tur_dueno', { p_local: id, p_desde: dia, p_dias: vista === 'semana' ? 7 : 1 });
+    dia = D.desde;
+    pintar();
+  }
+
+  function pintar() {
+    const l = D.local;
+    setColor(v, l.color); document.title = l.nombre + ' · Reservas';
+    let h = ctx.cabecera({ nombre: l.nombre, logo: img(l.logo), emoji: l.emoji });
+    if (!l.activo) h += `<div class="paused">⏸ Las reservas online están pausadas: tus clientes no pueden sacar turno. Hablá con Alephia para reactivarlas.</div>`;
+    const subs = [['agenda', '📅 Agenda'], ['servicios', '💅 Servicios'], ['equipo', '👥 Equipo y horarios'], ['bloqueos', '⛔ Días sin atención'], ['pagina', '🎨 Página y ajustes']];
+    h += `<div class="rsub">${subs.map(([k, t]) => `<button data-sub="${k}" class="${sub === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    h += ({ agenda: vAgenda, servicios: vServicios, equipo: vEquipo, bloqueos: vBloqueos, pagina: vPagina })[sub]();
+    v.innerHTML = h + '</div>';
+    ctx.enlazar();
+    $$('[data-sub]', v).forEach(b => b.onclick = () => { sub = b.dataset.sub; borrador = null; store.set('tur-sub', sub); pintar(); });
+    ({ agenda: eAgenda, servicios: eServicios, equipo: eEquipo, bloqueos: eBloqueos, pagina: ePagina })[sub]();
+  }
+
+  // ===================== Agenda =====================
+  const profDe = pid => D.profesionales.find(p => p.id === pid) || { nombre: '—', color: '#999' };
+  const ESTADOS = { confirmado: ['Confirmado', 'c-ok'], atendido: ['Vino', 'c-vino'], ausente: ['No vino', 'c-aus'], cancelado: ['Cancelado', 'c-can'] };
+  function vAgenda() {
+    const l = D.local, ts = D.turnos, act = ts.filter(t => t.estado !== 'cancelado');
+    let h = `<div class="rlink"><span>Tu página de reservas: <b>${esc(linkReservas(l.slug).replace(/^https:\/\//, ''))}</b></span><div><button class="btn gh sm" id="r-copiar">Copiar link</button> <a class="btn gh sm" href="${esc(linkReservas(l.slug))}" target="_blank" rel="noopener">Ver ↗</a></div></div>`;
+    if (!D.servicios.length || !D.profesionales.length) h += `<div class="gnote" style="background:#fff8e6">👋 Para empezar a recibir turnos, cargá tus <b>servicios</b> y tu <b>equipo con sus horarios</b>. Arriba tenés las pestañas.</div>`;
+    h += `<div class="kpis" style="margin-top:12px"><div class="kpi"><b>${act.length}</b><span>Turnos ${vista === 'semana' ? 'en la semana' : 'del día'}</span></div><div class="kpi"><b>${money(act.reduce((a, t) => a + (+t.precio || 0), 0))}</b><span>Lo que suman</span></div><div class="kpi"><b>${D.proximos}</b><span>Turnos por venir</span></div><div class="kpi"><b>${D.nuevos}</b><span>Reservas nuevas (24 h)</span></div></div>`;
+    h += `<div class="rnav"><button class="btn gh sm" data-mov="-1" aria-label="Anterior">‹</button><b>${vista === 'semana' ? 'Semana del ' + esc(diaTxt(dia).replace(/^\w+ /, '')) : esc(diaTxt(dia))}${dia === D.hoy ? ' · hoy' : ''}</b><button class="btn gh sm" data-mov="1" aria-label="Siguiente">›</button>
+      <span class="sp"></span>${dia !== D.hoy ? '<button class="btn gh sm" data-hoy>Hoy</button>' : ''}<input type="date" id="r-fecha" value="${esc(dia)}" aria-label="Ir a un día" class="btn gh sm"><button class="btn gh sm" id="r-vista">${vista === 'semana' ? 'Ver día' : 'Ver semana'}</button><button class="btn dk sm" id="r-nuevo">+ Anotar turno</button></div>`;
+    if (!ts.length) return h + `<div class="empty">No hay turnos ${vista === 'semana' ? 'esta semana' : 'este día'}.</div>`;
+    const porDia = {}; ts.forEach(t => (porDia[diaDe(t.inicio)] = porDia[diaDe(t.inicio)] || []).push(t));
+    Object.keys(porDia).sort().forEach(d => {
+      if (vista === 'semana') h += `<div class="sec-t">${esc(diaTxt(d))} <span class="n">${porDia[d].filter(t => t.estado !== 'cancelado').length}</span></div>`;
+      h += porDia[d].map(turno).join('');
+    });
+    return h;
+  }
+  function turno(t) {
+    const p = profDe(t.profesional_id), [et, ec] = ESTADOS[t.estado], futuro = new Date(t.inicio) > Date.now(), extras = (t.items || []).flatMap(i => i.extras || []);
+    return `<div class="rt ${t.estado}"><div class="rh"><b>${hora(t.inicio)}</b><small>${hora(t.fin)}</small></div><div class="rb"><div class="rn"><b>${esc(t.nombre)}</b> <span class="chip ${ec}">${et}</span>${t.origen === 'web' && Date.now() - new Date(t.creado) < 864e5 && t.estado === 'confirmado' ? '<span class="chip c-new">Nuevo</span>' : ''}</div>
+      <small>${esc(t.servicio)}${extras.length ? ' + ' + esc(extras.map(x => x.n).join(', ')) : ''} · ${dur(t.minutos)} · ${money(t.precio)}</small>
+      <small><i class="pd" style="background:${esc(FID.colorOk(p.color))}"></i>${esc(p.nombre)}${t.tel ? ' · ' + esc(t.tel) : ''}${t.origen === 'local' ? ' · lo anotaste vos' : ''}${t.cancelado_por === 'cliente' ? ' · canceló el cliente' : ''}${t.recordado ? ' · ✓ recordado' : ''}</small></div>
+      <div class="ra">${t.estado === 'confirmado' && t.tel ? `<button class="btn gh sm" data-rec="${esc(t.id)}" title="Mandar recordatorio por WhatsApp">💬 ${t.recordado ? 'Escribir' : 'Recordar'}</button>` : ''}
+      ${t.estado === 'confirmado' && !futuro ? `<button class="btn gh sm" data-est="atendido" data-t="${esc(t.id)}">✓ Vino</button><button class="btn gh sm" data-est="ausente" data-t="${esc(t.id)}">No vino</button>` : ''}
+      ${t.estado === 'confirmado' ? `<button class="btn gh sm rojo" data-est="cancelado" data-t="${esc(t.id)}">Cancelar</button>` : `<button class="btn gh sm" data-est="confirmado" data-t="${esc(t.id)}">Deshacer</button>`}</div></div>`;
+  }
+  function eAgenda() {
+    const l = D.local;
+    const cp = $('#r-copiar'); if (cp) cp.onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(linkReservas(l.slug)) : Promise.reject()).then(() => toast('Link copiado: pegalo en tu Instagram o WhatsApp'), () => toast(linkReservas(l.slug)));
+    $$('[data-mov]', v).forEach(b => b.onclick = async () => { dia = sumar(dia, +b.dataset.mov * (vista === 'semana' ? 7 : 1)); await cargar(); });
+    const hy = $('[data-hoy]', v); if (hy) hy.onclick = async () => { dia = D.hoy; await cargar(); };
+    const fe = $('#r-fecha'); if (fe) fe.onchange = async () => { if (fe.value) { dia = fe.value; await cargar(); } };
+    const vi = $('#r-vista'); if (vi) vi.onclick = async () => { vista = vista === 'semana' ? 'dia' : 'semana'; await cargar(); };
+    const nu = $('#r-nuevo'); if (nu) nu.onclick = anotar;
+    $$('[data-rec]', v).forEach(b => b.onclick = () => {
+      const t = D.turnos.find(x => x.id === b.dataset.rec), n = waNum(t.tel); if (!n) return toast('Ese turno no tiene un celular válido');
+      const hoyEs = diaDe(t.inicio) === D.hoy, mañana = diaDe(t.inicio) === sumar(D.hoy, 1);
+      const cuando = hoyEs ? 'hoy' : mañana ? 'mañana' : 'el ' + diaTxt(diaDe(t.inicio)).toLowerCase();
+      const msg = `¡Hola ${String(t.nombre).split(' ')[0]}! Te recordamos tu turno ${cuando} a las ${hora(t.inicio)} en ${l.nombre} (${t.servicio}).${l.direccion ? ' Te esperamos en ' + l.direccion + '.' : ''} Si no podés venir, avisanos respondiendo este mensaje. ¡Gracias!`;
+      window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+      rpc('tur_dueno_recordado', { p_local: id, p_turno: t.id }).then(cargar).catch(() => {});
+    });
+    $$('[data-est]', v).forEach(b => b.onclick = async () => {
+      if (b.dataset.est === 'cancelado' && !seguro(b, '¿Cancelar? Tocá de nuevo')) return;
+      try { await rpc('tur_dueno_estado', { p_local: id, p_turno: b.dataset.t, p_estado: b.dataset.est }); toast(b.dataset.est === 'cancelado' ? 'Turno cancelado: avisale al cliente' : 'Listo'); await cargar(); } catch (e) { toast(e.message); }
+    });
+  }
+  function anotar() {
+    const ps = D.profesionales.filter(p => p.activo), ss = D.servicios.filter(s => s.activo);
+    if (!ps.length || !ss.length) return toast('Primero cargá servicios y equipo');
+    const m = modal(`<h2>Anotar un turno</h2><p class="sub" style="margin:-8px 0 12px;font-size:13px">Para los turnos que te piden por teléfono o en persona. Así ese horario ya no aparece libre en la página.</p><form id="f-an" novalidate>
+      <label class="fld"><span>Servicio</span><select name="s">${ss.map(s => `<option value="${esc(s.id)}" data-min="${s.minutos}">${esc(s.nombre)} · ${dur(s.minutos)}</option>`).join('')}</select></label>
+      <label class="fld"><span>Quién atiende</span><select name="p">${ps.map(p => `<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('')}</select></label>
+      <div class="two"><label class="fld"><span>Día</span><input type="date" name="d" value="${esc(dia)}"></label><label class="fld"><span>Hora</span><input type="time" name="h" step="300" value="10:00"></label></div>
+      <div class="two"><label class="fld"><span>Nombre del cliente</span><input name="n" maxlength="40"></label><label class="fld"><span>Celular (opcional)</span><input name="t" inputmode="tel" maxlength="20"></label></div>
+      <label class="fld"><span>Duración (minutos)</span><input name="m" inputmode="numeric" value="${ss[0].minutos}"></label>
+      <div class="mact"><button type="button" class="btn gh" data-x>Cancelar</button><button class="btn dk">Anotar</button></div></form>`);
+    const f = m.querySelector('form');
+    f.s.onchange = () => { f.m.value = f.s.selectedOptions[0].dataset.min; };
+    m.querySelector('[data-x]').onclick = () => m.remove();
+    f.onsubmit = async e => {
+      e.preventDefault();
+      if (!f.n.value.trim()) return toast('Escribí el nombre del cliente');
+      if (!f.d.value || !f.h.value) return toast('Elegí día y hora');
+      try { await rpc('tur_dueno_agregar', { p_local: id, p: { servicio_id: f.s.value, profesional_id: f.p.value, inicio: iso(f.d.value, f.h.value), nombre: f.n.value, tel: f.t.value, minutos: +f.m.value } }); m.remove(); toast('Turno anotado ✔'); dia = f.d.value; await cargar(); }
+      catch (x) { toast(x.message); }
+    };
+  }
+
+  // ===================== Servicios =====================
+  function vServicios() {
+    const ss = D.servicios;
+    let h = `<div class="sec-t">Tus servicios <span class="n">${ss.filter(s => s.activo).length}</span><span class="sp"></span><button class="btn dk sm" id="s-nuevo">+ Agregar servicio</button></div>`;
+    if (!ss.length) return h + '<div class="empty">Todavía no cargaste servicios. Agregá el primero: nombre, cuánto dura y cuánto sale.</div>';
+    const cats = [...new Set(ss.map(s => s.categoria || ''))];
+    cats.forEach(c => {
+      h += `<div class="lbl" style="margin:14px 0 6px;text-transform:uppercase">${esc(c || 'Sin categoría')}</div>`;
+      h += ss.filter(s => (s.categoria || '') === c).map(s => `<div class="rs ${s.activo ? '' : 'off'}"><div class="rf">${fotoSrv(s.foto) ? `<img src="${esc(fotoSrv(s.foto))}" alt="">` : esc(D.local.emoji)}</div><div class="rb"><b>${esc(s.nombre)}</b>${s.activo ? '' : ' <span class="chip off">Oculto</span>'}<small>${dur(s.minutos)} · ${s.precio ? money(s.precio) : 'Sin precio'}${(s.extras || []).length ? ' · ' + s.extras.length + (s.extras.length === 1 ? ' adicional' : ' adicionales') : ''}</small></div>
+        <div class="ra"><button class="btn gh sm" data-up="${esc(s.id)}" aria-label="Subir">↑</button><button class="btn gh sm" data-down="${esc(s.id)}" aria-label="Bajar">↓</button><button class="btn gh sm" data-ed="${esc(s.id)}">Editar</button></div></div>`).join('');
+    });
+    return h + `<p class="gnote">ℹ️ Los servicios nuevos los puede hacer todo tu equipo. Si alguien no hace alguno, cambialo en "Equipo y horarios".</p>`;
+  }
+  function eServicios() {
+    const n = $('#s-nuevo'); if (n) n.onclick = () => editarServicio(null);
+    $$('[data-ed]', v).forEach(b => b.onclick = () => editarServicio(D.servicios.find(s => s.id === b.dataset.ed)));
+    const mover = async (sid, d) => {
+      const ids = D.servicios.map(s => s.id), i = ids.indexOf(sid), j = i + d; if (j < 0 || j >= ids.length) return;
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      try { await rpc('tur_dueno_orden', { p_local: id, p_ids: ids }); await cargar(); } catch (e) { toast(e.message); }
+    };
+    $$('[data-up]', v).forEach(b => b.onclick = () => mover(b.dataset.up, -1));
+    $$('[data-down]', v).forEach(b => b.onclick = () => mover(b.dataset.down, 1));
+  }
+  const extRow = x => `<div class="prow" style="grid-template-columns:1fr 90px 110px 40px"><input placeholder="Adicional (ej: Remoción)" maxlength="60" value="${esc(x.nombre)}" aria-label="Adicional"><input placeholder="+ min" inputmode="numeric" value="${x.minutos || ''}" aria-label="Minutos extra"><input placeholder="+ $" inputmode="numeric" value="${x.precio || ''}" aria-label="Precio extra"><button type="button" class="rm" aria-label="Quitar">×</button></div>`;
+  function editarServicio(s) {
+    const nu = !s; s = s || { nombre: '', categoria: '', minutos: 60, precio: 0, detalle: '', foto: '', activo: true, extras: [] };
+    const cats = [...new Set(D.servicios.map(x => x.categoria).filter(Boolean))];
+    let foto = s.foto;
+    const m = modal(`<h2>${nu ? 'Nuevo servicio' : 'Editar servicio'}</h2><form id="f-s" novalidate>
+      <div class="rfoto"><div class="rf" id="s-fprev">${fotoSrv(foto) ? `<img src="${esc(fotoSrv(foto))}" alt="">` : esc(D.local.emoji)}</div><div><b>Foto</b><small class="sub" style="display:block;font-size:12.5px">Cuadrada. Un trabajo terminado queda genial.</small><div style="display:flex;gap:6px;margin-top:6px"><label class="btn gh sm">${foto ? 'Cambiar' : 'Subir foto'}<input type="file" accept="image/*" id="s-file" hidden></label>${foto ? '<button type="button" class="btn gh sm rojo" id="s-fx">Quitar</button>' : ''}</div></div></div>
+      <label class="fld"><span>Nombre</span><input name="n" maxlength="60" value="${esc(s.nombre)}" placeholder="Ej: Limpieza facial"></label>
+      <div class="two"><label class="fld"><span>Categoría</span><input name="c" maxlength="40" list="cats" value="${esc(s.categoria)}" placeholder="Ej: Faciales, Uñas"><datalist id="cats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
+      <label class="fld"><span>Precio ($)</span><input name="p" inputmode="numeric" value="${s.precio || ''}" placeholder="Ej: 15000"></label></div>
+      <label class="fld"><span>Duración</span><select name="m">${[10, 15, 20, 30, 40, 45, 50, 60, 75, 90, 105, 120, 150, 180, 240].concat(s.minutos).filter((x, i, a) => a.indexOf(x) === i).sort((a, b) => a - b).map(x => `<option value="${x}" ${x === s.minutos ? 'selected' : ''}>${dur(x)}</option>`).join('')}</select></label>
+      <label class="fld"><span>Descripción (qué incluye, recomendaciones)</span><textarea name="d" maxlength="1000" rows="4">${esc(s.detalle)}</textarea></label>
+      <span class="lbl">Adicionales (opcionales, el cliente los suma si quiere)</span><div id="exts" style="margin-top:6px">${(s.extras || []).map(extRow).join('')}</div><button type="button" class="btn gh sm" id="b-ext" style="margin:2px 0 14px">+ Agregar adicional</button>
+      <label class="chk2"><input type="checkbox" name="a" ${s.activo ? 'checked' : ''}> Se muestra en la página de reservas</label>
+      <div class="mact">${nu ? '' : '<button type="button" class="btn gh rojo" id="s-del" style="margin-right:auto">Quitar</button>'}<button type="button" class="btn gh" data-x>Cancelar</button><button class="btn dk">Guardar</button></div></form>`);
+    const f = m.querySelector('form');
+    const bindRm = () => $$('.rm', m).forEach(b => b.onclick = () => b.parentElement.remove()); bindRm();
+    m.querySelector('#b-ext').onclick = () => { m.querySelector('#exts').insertAdjacentHTML('beforeend', extRow({ nombre: '', minutos: '', precio: '' })); bindRm(); };
+    m.querySelector('[data-x]').onclick = () => m.remove();
+    const fi = m.querySelector('#s-file');
+    fi.onchange = async () => {
+      const file = fi.files && fi.files[0]; if (!file) return; fi.parentElement.classList.add('cargando');
+      try { foto = await subir(file, 'srv'); m.querySelector('#s-fprev').innerHTML = `<img src="${esc(fotoSrv(foto))}" alt="">`; toast('Foto lista: tocá Guardar'); }
+      catch (e) { toast(e.message); } finally { fi.parentElement.classList.remove('cargando'); }
+    };
+    const fx = m.querySelector('#s-fx'); if (fx) fx.onclick = () => { foto = ''; m.querySelector('#s-fprev').textContent = D.local.emoji; fx.remove(); };
+    const del = m.querySelector('#s-del');
+    if (del) del.onclick = async () => { if (!seguro(del, '¿Quitar el servicio? Tocá de nuevo')) return; try { await rpc('tur_dueno_servicio_quitar', { p_local: id, p_id: s.id }); m.remove(); toast('Servicio quitado'); await cargar(); } catch (e) { toast(e.message); } };
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const num = x => +String(x).replace(/\D/g, '') || 0;
+      if (!f.n.value.trim()) return toast('Escribí el nombre del servicio');
+      const extras = $$('#exts .prow', m).map(r => ({ nombre: r.children[0].value.trim(), minutos: num(r.children[1].value), precio: num(r.children[2].value) })).filter(x => x.nombre);
+      try {
+        const r = await rpc('tur_dueno_servicio', { p_local: id, p: { id: nu ? null : s.id, nombre: f.n.value, categoria: f.c.value, precio: num(f.p.value), minutos: +f.m.value, detalle: f.d.value, activo: f.a.checked, foto, extras } });
+        if (r && r.vieja_foto) FID.sb.storage.from('tur-imagenes').remove([r.vieja_foto]).catch(() => {});
+        m.remove(); toast('Servicio guardado ✔'); await cargar();
+      } catch (x) { toast(x.message); }
+    };
+  }
+
+  // Sube una imagen recortada al centro (srv y logo cuadrados, portada 2:1)
+  function recortar(file, tipo) {
+    return new Promise((ok, mal) => {
+      if (!/^image\//.test(file.type)) return mal(new Error('Elegí una imagen'));
+      const u = URL.createObjectURL(file), im = new Image();
+      im.onerror = () => { URL.revokeObjectURL(u); mal(new Error('No se pudo abrir esa imagen')); };
+      im.onload = () => {
+        const [W, H] = tipo === 'portada' ? [1200, 600] : [600, 600], k = Math.max(W / im.width, H / im.height);
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
+        cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H); cx.drawImage(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k);
+        URL.revokeObjectURL(u);
+        const intento = q => cv.toBlob(b => { if (!b) return mal(new Error('No se pudo leer la imagen')); if (b.size > 580000 && q > .5) return intento(q - .12); ok(b); }, 'image/jpeg', q);
+        intento(.85);
+      };
+      im.src = u;
+    });
+  }
+  async function subir(file, tipo) {
+    const blob = await recortar(file, tipo);
+    const r = [...crypto.getRandomValues(new Uint8Array(8))].map(x => (x % 36).toString(36)).join('');
+    const name = id + '/' + tipo + '-' + r + '.jpg';
+    const { error } = await FID.sb.storage.from('tur-imagenes').upload(name, blob, { contentType: 'image/jpeg', upsert: false });
+    if (error) throw new Error('No se pudo subir la imagen');
+    return name;
+  }
+
+  // ===================== Equipo y horarios =====================
+  function horarioTxt(p) {
+    if (!p.horarios.length) return 'Sin horario: no recibe turnos';
+    const por = {}; p.horarios.forEach(h => (por[h.dia] = por[h.dia] || []).push(h.desde + '–' + h.hasta));
+    return [1, 2, 3, 4, 5, 6, 0].filter(d => por[d]).map(d => DIAS[d].slice(0, 3) + ' ' + por[d].join(' y ')).join(' · ');
+  }
+  function vEquipo() {
+    const ps = D.profesionales;
+    let h = `<div class="sec-t">Quiénes atienden <span class="n">${ps.filter(p => p.activo).length}</span><span class="sp"></span><button class="btn dk sm" id="p-nuevo">+ Agregar persona</button></div>`;
+    if (!ps.length) return h + '<div class="empty">Agregá a quienes atienden (o a vos, si trabajás sola), con los servicios que hace cada uno y sus horarios.</div>';
+    h += ps.map(p => `<div class="rs ${p.activo ? '' : 'off'}"><div class="rf av" style="background:${esc(FID.colorOk(p.color))}">${esc((p.nombre || '?')[0].toUpperCase())}</div><div class="rb"><b>${esc(p.nombre)}</b>${p.activo ? '' : ' <span class="chip off">No atiende</span>'}<small>${esc(p.detalle || '')}${p.detalle ? ' · ' : ''}${p.servicios.length} ${p.servicios.length === 1 ? 'servicio' : 'servicios'}</small><small>🕒 ${esc(horarioTxt(p))}</small></div><div class="ra"><button class="btn gh sm" data-ed="${esc(p.id)}">Editar</button></div></div>`).join('');
+    return h + `<p class="gnote">ℹ️ Si alguien se toma vacaciones o falta un día, cargalo en "Días sin atención" y esos turnos dejan de aparecer.</p>`;
+  }
+  function eEquipo() {
+    const n = $('#p-nuevo'); if (n) n.onclick = () => editarProf(null);
+    $$('[data-ed]', v).forEach(b => b.onclick = () => editarProf(D.profesionales.find(p => p.id === b.dataset.ed)));
+  }
+  const tramo = (d, a, b) => `<div class="tramo"><input type="time" step="900" value="${esc(a)}" aria-label="Desde"><span>a</span><input type="time" step="900" value="${esc(b)}" aria-label="Hasta"><button type="button" class="rm" aria-label="Quitar horario">×</button></div>`;
+  function editarProf(p) {
+    const nu = !p; p = p || { nombre: '', detalle: '', color: COLORES[D.profesionales.length % COLORES.length], activo: true, servicios: D.servicios.filter(s => s.activo).map(s => s.id), horarios: [1, 2, 3, 4, 5].flatMap(d => [{ dia: d, desde: '09:00', hasta: '13:00' }, { dia: d, desde: '15:00', hasta: '19:00' }]) };
+    let col = p.color;
+    const por = {}; p.horarios.forEach(h => (por[h.dia] = por[h.dia] || []).push(h));
+    const m = modal(`<h2>${nu ? 'Agregar persona' : 'Editar ' + esc(p.nombre)}</h2><form id="f-p" novalidate>
+      <div class="two"><label class="fld"><span>Nombre</span><input name="n" maxlength="40" value="${esc(p.nombre)}" placeholder="Ej: Sofi"></label><label class="fld"><span>Qué hace (se ve en la página)</span><input name="d" maxlength="60" value="${esc(p.detalle)}" placeholder="Ej: Faciales y cejas"></label></div>
+      <span class="lbl">Color en la agenda</span><div class="rcols" style="margin:6px 0 14px">${COLORES.map(c => `<button type="button" data-c="${c}" class="${c === col ? 'on' : ''}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}</div>
+      <span class="lbl">Servicios que hace</span><div class="rchks">${D.servicios.map(s => `<label><input type="checkbox" value="${esc(s.id)}" ${p.servicios.includes(s.id) ? 'checked' : ''}> ${esc(s.nombre)}</label>`).join('') || '<small class="sub">Todavía no hay servicios cargados.</small>'}</div>
+      <span class="lbl" style="display:block;margin-top:14px">Horario de cada día</span><p class="sub" style="font-size:12.5px;margin:2px 0 8px">Si corta al mediodía, agregá un segundo horario (ej: 9 a 13 y 15 a 19).</p>
+      <div class="rsem">${[1, 2, 3, 4, 5, 6, 0].map(d => `<div class="rdia" data-dia="${d}"><label class="rdn"><input type="checkbox" ${por[d] ? 'checked' : ''}> ${DIAS[d]}</label><div class="trs">${(por[d] || []).map(h => tramo(d, h.desde, h.hasta)).join('')}</div><button type="button" class="btn gh sm" data-mas>+ horario</button></div>`).join('')}</div>
+      <label class="chk2" style="margin-top:12px"><input type="checkbox" name="a" ${p.activo ? 'checked' : ''}> Atiende (recibe turnos)</label>
+      <div class="mact">${nu ? '' : '<button type="button" class="btn gh rojo" id="p-del" style="margin-right:auto">Quitar</button>'}<button type="button" class="btn gh" data-x>Cancelar</button><button class="btn dk">Guardar</button></div></form>`);
+    const f = m.querySelector('form');
+    $$('[data-c]', m).forEach(b => b.onclick = () => { col = b.dataset.c; $$('[data-c]', m).forEach(x => x.classList.toggle('on', x === b)); });
+    const bindRm = () => $$('.tramo .rm', m).forEach(b => b.onclick = () => { const d = b.closest('.rdia'); b.parentElement.remove(); if (!$$('.tramo', d).length) d.querySelector('.rdn input').checked = false; });
+    bindRm();
+    $$('.rdia', m).forEach(d => {
+      const ck = d.querySelector('.rdn input'), trs = d.querySelector('.trs');
+      ck.onchange = () => { if (ck.checked && !trs.children.length) { trs.insertAdjacentHTML('beforeend', tramo(0, '09:00', '18:00')); bindRm(); } if (!ck.checked) trs.innerHTML = ''; };
+      d.querySelector('[data-mas]').onclick = () => { const ult = $$('.tramo', d).pop(); const desde = ult ? ult.children[2].value : '09:00'; trs.insertAdjacentHTML('beforeend', tramo(0, desde || '15:00', '19:00')); ck.checked = true; bindRm(); };
+    });
+    m.querySelector('[data-x]').onclick = () => m.remove();
+    const del = m.querySelector('#p-del');
+    if (del) del.onclick = async () => { if (!seguro(del, '¿Quitar a ' + p.nombre + '? Tocá de nuevo')) return; try { await rpc('tur_dueno_prof_quitar', { p_local: id, p_id: p.id }); m.remove(); toast('Listo'); await cargar(); } catch (e) { toast(e.message); } };
+    f.onsubmit = async e => {
+      e.preventDefault();
+      if (!f.n.value.trim()) return toast('Escribí el nombre');
+      const horarios = [];
+      for (const d of $$('.rdia', m)) {
+        if (!d.querySelector('.rdn input').checked) continue;
+        for (const t of $$('.tramo', d)) {
+          const a = t.children[0].value, b = t.children[2].value;
+          if (!a || !b || a >= b) return toast('Revisá el horario del ' + DIAS[+d.dataset.dia].toLowerCase() + ': el "desde" va antes del "hasta"');
+          horarios.push({ dia: +d.dataset.dia, desde: a, hasta: b });
+        }
+      }
+      const servicios = $$('.rchks input:checked', m).map(i => i.value);
+      try { await rpc('tur_dueno_prof', { p_local: id, p: { id: nu ? null : p.id, nombre: f.n.value, detalle: f.d.value, color: col, activo: f.a.checked, servicios, horarios } }); m.remove(); toast('Guardado ✔'); await cargar(); }
+      catch (x) { toast(x.message); }
+    };
+  }
+
+  // ===================== Días sin atención =====================
+  function vBloqueos() {
+    const bs = D.bloqueos;
+    let h = `<div class="sec-t">Días u horas sin atención</div><form class="cfg" id="f-b" novalidate><p class="sub" style="margin-bottom:12px;font-size:13.5px">Feriados, vacaciones, un trámite. En ese rato no se pueden sacar turnos. Los turnos que ya estaban no se cancelan solos.</p>
+      <div class="two"><label class="fld"><span>Quién</span><select name="p"><option value="">Todo el local</option>${D.profesionales.filter(p => p.activo).map(p => `<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('')}</select></label><label class="fld"><span>Motivo (solo lo ves vos)</span><input name="m" maxlength="60" placeholder="Ej: Feriado, vacaciones"></label></div>
+      <div class="two"><label class="fld"><span>Desde el día</span><input type="date" name="d1" value="${esc(D.hoy)}"></label><label class="fld"><span>Hasta el día</span><input type="date" name="d2" value="${esc(D.hoy)}"></label></div>
+      <label class="chk2"><input type="checkbox" name="todo" checked> Todo el día</label>
+      <div class="two" id="b-hs" hidden><label class="fld"><span>Desde la hora</span><input type="time" name="h1" value="09:00"></label><label class="fld"><span>Hasta la hora</span><input type="time" name="h2" value="13:00"></label></div>
+      <button class="btn dk" style="margin-top:8px">Bloquear</button></form>`;
+    h += `<div class="sec-t">Próximos bloqueos</div>`;
+    h += bs.length ? bs.map(b => { const p = b.profesional_id ? profDe(b.profesional_id).nombre : 'Todo el local'; const d1 = diaDe(b.desde), d2 = diaDe(new Date(new Date(b.hasta) - 1)); const todo = hora(b.desde) === '00:00' && hora(b.hasta) === '00:00'; return `<div class="rs"><div class="rf">⛔</div><div class="rb"><b>${esc(p)}</b><small>${d1 === d2 ? esc(diaTxt(d1)) : esc(diaTxt(d1)) + ' al ' + esc(diaTxt(d2))}${todo ? '' : ' · ' + hora(b.desde) + ' a ' + hora(b.hasta)}${b.motivo ? ' · ' + esc(b.motivo) : ''}</small></div><div class="ra"><button class="btn gh sm rojo" data-bx="${esc(b.id)}">Quitar</button></div></div>`; }).join('') : '<div class="empty">No hay bloqueos cargados.</div>';
+    return h;
+  }
+  function eBloqueos() {
+    const f = $('#f-b'); if (!f) return;
+    f.todo.onchange = () => { $('#b-hs').hidden = f.todo.checked; };
+    f.d1.onchange = () => { if (f.d2.value < f.d1.value) f.d2.value = f.d1.value; };
+    f.onsubmit = async e => {
+      e.preventDefault();
+      if (!f.d1.value || !f.d2.value || f.d2.value < f.d1.value) return toast('Revisá las fechas');
+      const desde = f.todo.checked ? iso(f.d1.value, '00:00') : iso(f.d1.value, f.h1.value), hasta = f.todo.checked ? iso(sumar(f.d2.value, 1), '00:00') : iso(f.d2.value, f.h2.value);
+      if (!f.todo.checked && hasta <= desde) return toast('La hora "hasta" tiene que ser después de la hora "desde"');
+      try { await rpc('tur_dueno_bloqueo', { p_local: id, p: { profesional_id: f.p.value, desde, hasta, motivo: f.m.value } }); toast('Bloqueado ✔'); await cargar(); } catch (x) { toast(x.message); }
+    };
+    $$('[data-bx]', v).forEach(b => b.onclick = async () => { if (!seguro(b)) return; try { await rpc('tur_dueno_bloqueo_quitar', { p_local: id, p_id: b.dataset.bx }); toast('Quitado'); await cargar(); } catch (e) { toast(e.message); } });
+  }
+
+  // ===================== Página y ajustes =====================
+  const opts = (arr, val, fmt) => arr.map(x => `<option value="${x}" ${x === val ? 'selected' : ''}>${fmt(x)}</option>`).join('');
+  function vPagina() {
+    const l = Object.assign({}, D.local, borrador || {}), logo = img(D.local.logo), por = img(D.local.portada);
+    let h = `<div class="sec-t">🎨 Cómo se ve tu página</div><form class="cfg" id="f-pg" novalidate>
+      <span class="lbl">Color principal</span><div class="rcols" style="margin:6px 0 4px">${COLORES.map(c => `<button type="button" data-c="${c}" class="${c === l.color ? 'on' : ''}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}<label class="rcpick" title="Otro color"><input type="color" id="pg-col" value="${esc(l.color)}"><span>Otro</span></label></div>
+      <span class="lbl" style="display:block;margin-top:12px">Fondo</span><div class="rtemas">${[['claro', 'Claro', '#f7f7f8'], ['suave', 'Suave (con tu color)', ''], ['oscuro', 'Oscuro', '#121116']].map(([k, t, bg]) => `<label class="${l.tema === k ? 'on' : ''}"><input type="radio" name="tema" value="${k}" ${l.tema === k ? 'checked' : ''}><i style="background:${bg || 'color-mix(in srgb,' + esc(l.color) + ' 12%,#fff)'}"></i>${t}</label>`).join('')}</div>
+      <label class="fld" style="margin-top:12px"><span>Frase de arriba</span><input name="es" maxlength="80" value="${esc(l.eslogan)}" placeholder="Ej: Reservá tu turno fácil y rápido"></label>
+      <div class="rimgs"><div class="islot"><div class="iprev">${logo ? `<img src="${esc(logo)}" alt="">` : esc(l.emoji)}</div><div><b>Logo</b><small>Cuadrado.${l.fid_local_id && !l.logo_propio ? ' Ahora usa el del cartel.' : ''}</small><div class="iacts"><label class="btn gh sm">${l.logo_propio ? 'Cambiar' : 'Subir'}<input type="file" accept="image/*" data-img="logo" hidden></label>${l.logo_propio ? '<button type="button" class="btn gh sm rojo" data-imx="logo">Quitar</button>' : ''}</div></div></div>
+        <div class="islot"><div class="iprev ancho">${por ? `<img src="${esc(por)}" alt="">` : 'Sin foto'}</div><div><b>Portada</b><small>Horizontal: el local o un trabajo.${l.fid_local_id && !l.portada_propia ? ' Ahora usa la del cartel.' : ''}</small><div class="iacts"><label class="btn gh sm">${l.portada_propia ? 'Cambiar' : 'Subir'}<input type="file" accept="image/*" data-img="portada" hidden></label>${l.portada_propia ? '<button type="button" class="btn gh sm rojo" data-imx="portada">Quitar</button>' : ''}</div></div></div></div>
+      <div class="sec-t" style="margin-top:18px">📍 Datos del local</div>
+      <div class="two"><label class="fld"><span>Dirección</span><input name="dir" maxlength="120" value="${esc(l.direccion)}"></label><label class="fld"><span>WhatsApp del local</span><input name="wa" inputmode="tel" maxlength="20" value="${esc(l.wa)}" placeholder="Ej: 351 555 1234"></label></div>
+      <label class="fld"><span>Aviso arriba de los servicios (opcional)</span><input name="av" maxlength="300" value="${esc(l.aviso)}" placeholder="Ej: Del 24 al 31 cerramos por vacaciones"></label>
+      <div class="sec-t" style="margin-top:18px">⚙️ Reglas de los turnos</div>
+      <div class="two"><label class="fld"><span>Los turnos empiezan cada</span><select name="int">${opts([5, 10, 15, 20, 30, 60], l.intervalo, x => x + ' minutos')}</select></label>
+      <label class="fld"><span>Se puede reservar hasta</span><select name="ant">${opts([0, 30, 60, 120, 180, 720, 1440, 2880], l.anticipacion_min, x => x === 0 ? 'Último momento' : x < 60 ? x + ' minutos antes' : x / 60 + (x === 60 ? ' hora antes' : ' horas antes'))}</select></label></div>
+      <div class="two"><label class="fld"><span>Con cuánto tiempo a futuro</span><select name="dm">${opts([7, 14, 21, 30, 45, 60, 90], l.dias_max, x => x + ' días')}</select></label>
+      <label class="fld"><span>El cliente puede cancelar hasta</span><select name="can">${opts([0, 1, 2, 3, 6, 12, 24, 48], l.cancelar_horas, x => x === 0 ? 'El último momento' : x + (x === 1 ? ' hora antes' : ' horas antes'))}</select></label></div>
+      <button class="btn dk" style="margin-top:6px">Guardar</button> <a class="btn gh" href="${esc(linkReservas(l.slug))}" target="_blank" rel="noopener">Ver mi página ↗</a></form>`;
+    return h;
+  }
+  function ePagina() {
+    const f = $('#f-pg'), l = Object.assign({}, D.local, borrador || {}); if (!f) return;
+    let col = l.color; if (borrador) setColor(v, col);
+    // Lo que todavía no se guardó (para no perderlo al subir una imagen)
+    const leer = () => ({ color: col, tema: f.tema.value, eslogan: f.es.value, direccion: f.dir.value, wa: f.wa.value, aviso: f.av.value, intervalo: +f.int.value, anticipacion_min: +f.ant.value, dias_max: +f.dm.value, cancelar_horas: +f.can.value });
+    const pick = c => { col = c; $$('[data-c]', f).forEach(x => x.classList.toggle('on', x.dataset.c === c)); setColor(v, c); };
+    $$('[data-c]', f).forEach(b => b.onclick = () => pick(b.dataset.c));
+    $('#pg-col').oninput = e => pick(e.target.value);
+    $$('.rtemas label', f).forEach(lb => lb.querySelector('input').onchange = () => $$('.rtemas label', f).forEach(x => x.classList.toggle('on', x === lb)));
+    $$('[data-img]', f).forEach(i => i.onchange = async () => {
+      const file = i.files && i.files[0]; if (!file) return; i.parentElement.classList.add('cargando');
+      try {
+        borrador = leer();
+        const name = await subir(file, i.dataset.img);
+        const r = await rpc('tur_imagenes_guardar', i.dataset.img === 'logo' ? { p_local: id, p_logo: name } : { p_local: id, p_portada: name });
+        const viejo = r && (r.viejo_logo || r.vieja_portada); if (viejo) FID.sb.storage.from('tur-imagenes').remove([viejo]).catch(() => {});
+        toast('Imagen guardada ✔'); await cargar();
+      } catch (e) { toast(e.message); i.parentElement.classList.remove('cargando'); }
+    });
+    $$('[data-imx]', f).forEach(b => b.onclick = async () => {
+      if (!seguro(b)) return;
+      borrador = leer();
+      try { const r = await rpc('tur_imagenes_guardar', b.dataset.imx === 'logo' ? { p_local: id, p_logo: '' } : { p_local: id, p_portada: '' }); const viejo = r && (r.viejo_logo || r.vieja_portada); if (viejo) FID.sb.storage.from('tur-imagenes').remove([viejo]).catch(() => {}); toast('Imagen quitada'); await cargar(); } catch (e) { toast(e.message); }
+    });
+    f.onsubmit = async e => {
+      e.preventDefault();
+      try {
+        await rpc('tur_dueno_cfg', { p_local: id, p: leer() });
+        borrador = null; toast('Guardado ✔'); await cargar();
+      } catch (x) { toast(x.message); }
+    };
+  }
+
+  window.FID_RESERVAS = { montar };
+})();
