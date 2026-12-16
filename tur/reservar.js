@@ -313,7 +313,10 @@
     };
     const bp = document.getElementById('b-pagar');
     if (bp) bp.onclick = () => pagarSena(cod, bp);
-    if (pend) espera = setInterval(async () => { if (document.hidden) return; try { const N = await rpc('tur_mi_turno', { p_codigo: cod }); if (N && N.estado !== 'pendiente') { confirmado(cod, N, N.estado === 'confirmado'); if (N.estado === 'confirmado') toast('¡Seña recibida! Tu turno está confirmado'); } } catch (e) {} }, 4000);
+    let vueltas = 0;
+    if (pend) espera = setInterval(async () => { if (document.hidden) return; try {
+      if (vueltas++ % 3 === 0) await fetch(C.url + '/functions/v1/tur-pago', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.key }, body: JSON.stringify({ codigo: cod, verificar: true }) }).catch(() => {});
+      const N = await rpc('tur_mi_turno', { p_codigo: cod }); if (N && N.estado !== 'pendiente') { confirmado(cod, N, N.estado === 'confirmado'); if (N.estado === 'confirmado') toast('¡Seña recibida! Tu turno está confirmado'); } } catch (e) {} }, 4000);
     const bm = document.getElementById('b-cambiar');
     if (bm) bm.onclick = () => { Object.assign(st, { paso: 'srv', cart: [], prof: null, t: null, fecha: null, reemplaza: cod }); st.extras.clear(); history.replaceState(null, '', location.pathname + location.search); pintar(); window.scrollTo(0, 0); };
   }
