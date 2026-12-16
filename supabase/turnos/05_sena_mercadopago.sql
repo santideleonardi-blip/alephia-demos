@@ -397,3 +397,27 @@ do $$ begin
     perform cron.schedule('tur-expirar-senas', '*/5 * * * *', 'select tur._expirar()');
   end if;
 end $$;
+
+-- (aplicada aparte como tur_mp_no_public_key) No aceptar la Public Key ni tokens cortados
+create or replace function public.tur_admin_mp(p_local uuid, p_token text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare k text := btrim(coalesce(p_token,''));
+begin
+  perform tur._exigir_admin();
+  if k = '' then
+    delete from tur.mp where local_id = p_local;
+    return jsonb_build_object('ok', true, 'conectado', false);
+  end if;
+  if k ~* '^(APP_USR|TEST)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    raise exception 'Eso es la Public Key. Copiá el Access Token (es más largo, termina en números)';
+  end if;
+  if length(k) < 60 then raise exception 'Ese no parece un Access Token completo de Mercado Pago'; end if;
+  begin
+    insert into tur.mp(local_id, token) values (p_local, k)
+    on conflict (local_id) do update set token = excluded.token, actualizado = now();
+  exception when check_violation then raise exception 'Ese no parece un Access Token de Mercado Pago (empieza con APP_USR- o TEST-)';
+  end;
+  return jsonb_build_object('ok', true, 'conectado', true);
+end $$;
+revoke all on function public.tur_admin_mp(uuid, text) from public, anon;
+grant execute on function public.tur_admin_mp(uuid, text) to authenticated;
