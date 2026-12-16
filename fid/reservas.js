@@ -49,7 +49,7 @@
 
   // ===================== Agenda =====================
   const profDe = pid => D.profesionales.find(p => p.id === pid) || { nombre: '—', color: '#999' };
-  const ESTADOS = { confirmado: ['Confirmado', 'c-ok'], atendido: ['Vino', 'c-vino'], ausente: ['No vino', 'c-aus'], cancelado: ['Cancelado', 'c-can'] };
+  const ESTADOS = { pendiente: ['Esperando seña', 'c-aus'], confirmado: ['Confirmado', 'c-ok'], atendido: ['Vino', 'c-vino'], ausente: ['No vino', 'c-aus'], cancelado: ['Cancelado', 'c-can'] };
   function vAgenda() {
     const l = D.local, ts = D.turnos, act = ts.filter(t => t.estado !== 'cancelado');
     let h = `<div class="rlink"><span>Tu página de reservas: <b>${esc(linkReservas(l.slug).replace(/^https:\/\//, ''))}</b></span><div><button class="btn gh sm" id="r-copiar">Copiar link</button> <a class="btn gh sm" href="${esc(linkReservas(l.slug))}" target="_blank" rel="noopener">Ver ↗</a></div></div>`;
@@ -69,10 +69,12 @@
     const p = profDe(t.profesional_id), [et, ec] = ESTADOS[t.estado], futuro = new Date(t.inicio) > Date.now(), extras = (t.items || []).flatMap(i => i.extras || []);
     return `<div class="rt ${t.estado}"><div class="rh"><b>${hora(t.inicio)}</b><small>${hora(t.fin)}</small></div><div class="rb"><div class="rn">${t.tel ? `<button class="lnk-cli" data-ficha="${esc(t.tel)}">${esc(t.nombre)}</button>` : `<b>${esc(t.nombre)}</b>`} <span class="chip ${ec}">${et}</span>${t.origen === 'web' && Date.now() - new Date(t.creado) < 864e5 && t.estado === 'confirmado' ? '<span class="chip c-new">Nuevo</span>' : ''}</div>
       <small>${esc(t.servicio)}${extras.length ? ' + ' + esc(extras.map(x => x.n).join(', ')) : ''} · ${dur(t.minutos)} · ${money(t.precio)}</small>
-      <small><i class="pd" style="background:${esc(FID.colorOk(p.color))}"></i>${esc(p.nombre)}${t.tel ? ' · ' + esc(t.tel) : ''}${t.origen === 'local' ? ' · lo anotaste vos' : ''}${t.cancelado_por === 'cliente' ? ' · canceló el cliente' : ''}${t.recordado ? ' · ✓ recordado' : ''}</small></div>
+      <small><i class="pd" style="background:${esc(FID.colorOk(p.color))}"></i>${esc(p.nombre)}${t.tel ? ' · ' + esc(t.tel) : ''}${t.origen === 'local' ? ' · lo anotaste vos' : ''}${t.cancelado_por === 'cliente' ? ' · canceló el cliente' : ''}${t.recordado ? ' · ✓ recordado' : ''}${t.estado === 'pendiente' && t.pago_vence ? ' · se libera a las ' + hora(t.pago_vence) : ''}${t.cobrado && t.estado !== 'atendido' ? ' · 💳 pagó ' + money(t.cobrado) : ''}</small></div>
       <div class="ra">${t.estado === 'confirmado' && t.tel ? `<button class="btn gh sm" data-rec="${esc(t.id)}" title="Mandar recordatorio por WhatsApp">💬 ${t.recordado ? 'Escribir' : 'Recordar'}</button>` : ''}
       ${t.estado === 'confirmado' && (!futuro || diaDe(t.inicio) === D.hoy) ? `<button class="btn dk sm" data-cobrar="${esc(t.id)}">✓ Vino · Cobrar</button>${futuro ? '' : `<button class="btn gh sm" data-est="ausente" data-t="${esc(t.id)}">No vino</button>`}` : ''}${t.estado === 'atendido' && t.cobrado ? `<span class="chip c-vino">💵 ${money(t.cobrado)}</span>` : ''}
-      ${t.estado === 'confirmado' ? `<button class="btn gh sm rojo" data-est="cancelado" data-t="${esc(t.id)}">Cancelar</button>` : `<button class="btn gh sm" data-est="confirmado" data-t="${esc(t.id)}">Deshacer</button>`}</div></div>`;
+      ${t.estado === 'pendiente' ? `<button class="btn gh sm" data-est="confirmado" data-t="${esc(t.id)}" title="Si te pagó la seña por otro medio">✓ Confirmar</button>` : ''}
+      ${t.estado === 'confirmado' && D.local.mp && futuro ? `<button class="btn gh sm" data-sena="${esc(t.id)}">💳 Pedir seña</button>` : ''}
+      ${t.estado === 'confirmado' || t.estado === 'pendiente' ? `<button class="btn gh sm rojo" data-est="cancelado" data-t="${esc(t.id)}">Cancelar</button>` : `<button class="btn gh sm" data-est="confirmado" data-t="${esc(t.id)}">Deshacer</button>`}</div></div>`;
   }
   function eAgenda() {
     const l = D.local;
@@ -83,6 +85,7 @@
     const vi = $('#r-vista'); if (vi) vi.onclick = async () => { vista = vista === 'semana' ? 'dia' : 'semana'; await cargar(); };
     const nu = $('#r-nuevo'); if (nu) nu.onclick = anotar;
     $$('[data-cobrar]', v).forEach(b => b.onclick = () => cobrar(D.turnos.find(x => x.id === b.dataset.cobrar)));
+    $$('[data-sena]', v).forEach(b => b.onclick = () => pedirSena(D.turnos.find(x => x.id === b.dataset.sena)));
     $$('[data-ficha]', v).forEach(b => b.onclick = () => ficha(b.dataset.ficha));
     $$('[data-rec]', v).forEach(b => b.onclick = () => {
       const t = D.turnos.find(x => x.id === b.dataset.rec), n = waNum(t.tel); if (!n) return toast('Ese turno no tiene un celular válido');
@@ -319,9 +322,20 @@
       <label class="fld"><span>El cliente puede cancelar hasta</span><select name="can">${opts([0, 1, 2, 3, 6, 12, 24, 48], l.cancelar_horas, x => x === 0 ? 'El último momento' : x + (x === 1 ? ' hora antes' : ' horas antes'))}</select></label></div>
       <label class="fld" style="max-width:340px"><span>Un cliente está "inactivo" si no viene hace</span><select name="ina">${opts([21, 30, 45, 60, 90, 120], l.inactivo_dias, x => x + ' días')}</select></label>
       <button class="btn dk" style="margin-top:6px">Guardar</button> <a class="btn gh" href="${esc(linkReservas(l.slug))}" target="_blank" rel="noopener">Ver mi página ↗</a></form>`;
+    h += `<div class="sec-t">💳 Seña con Mercado Pago</div><form class="cfg" id="f-sena" novalidate>${l.mp
+      ? `<p class="sub" style="margin-bottom:12px;font-size:13.5px">Tu Mercado Pago está conectado: las señas te entran directo a tu cuenta. Si pedís seña, el turno queda guardado unos minutos hasta que el cliente paga; si no paga, el horario se libera solo.</p>
+        <div class="two"><label class="fld"><span>Pedir seña al reservar</span><select name="mo">${[['no', 'No pedir seña'], ['porcentaje', 'Un porcentaje del total'], ['fijo', 'Un monto fijo']].map(([k, t]) => `<option value="${k}" ${l.sena_modo === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="fld"><span id="sn-lbl">${l.sena_modo === 'fijo' ? 'Monto ($)' : 'Porcentaje (%)'}</span><input name="va" inputmode="numeric" value="${l.sena_valor || ''}" placeholder="${l.sena_modo === 'fijo' ? 'Ej: 5000' : 'Ej: 30'}"></label></div>
+        <label class="fld" style="max-width:300px"><span>Tiempo para pagarla</span><select name="mi">${opts([10, 15, 20, 30, 60], l.sena_minutos, x => x + ' minutos')}</select></label><button class="btn dk">Guardar seña</button>`
+      : '<p class="sub" style="font-size:13.5px">Para cobrar señas al reservar (y mandar links de pago por WhatsApp), Alephia conecta tu cuenta de Mercado Pago: la plata te llega directo a vos. Escribinos y lo dejamos andando.</p>'}</form>`;
     return h;
   }
   function ePagina() {
+    const fs = $('#f-sena');
+    if (fs && fs.mo) {
+      fs.mo.onchange = () => { $('#sn-lbl').textContent = fs.mo.value === 'fijo' ? 'Monto ($)' : 'Porcentaje (%)'; };
+      fs.onsubmit = async e => { e.preventDefault(); try { await rpc('tur_dueno_sena', { p_local: id, p: { modo: fs.mo.value, valor: +String(fs.va.value).replace(/\D/g, '') || 0, minutos: +fs.mi.value } }); toast('Seña guardada ✔'); await cargar(); } catch (x) { toast(x.message); } };
+    }
     const f = $('#f-pg'), l = Object.assign({}, D.local, borrador || {}); if (!f) return;
     let col = l.color; if (borrador) setColor(v, col);
     // Lo que todavía no se guardó (para no perderlo al subir una imagen)
@@ -410,7 +424,7 @@
     $$('[data-cf]', v).forEach(b => b.onclick = () => { cliFiltro = b.dataset.cf; $$('[data-cf]', v).forEach(x => x.classList.toggle('on', x === b)); buscar(); });
     buscar();
   }
-  const ESTX = { confirmado: 'Reservado', atendido: 'Vino', ausente: 'No vino', cancelado: 'Cancelado' };
+  const ESTX = { pendiente: 'Esperando seña', confirmado: 'Reservado', atendido: 'Vino', ausente: 'No vino', cancelado: 'Cancelado' };
   async function ficha(tel) {
     let F; try { F = await rpc('tur_dueno_cliente', { p_local: id, p_clave: tel }); } catch (e) { return toast(e.message); }
     const ult = F.turnos[0] || {}, nom = (F.datos && F.datos.nombre) || ult.nombre || '', telv = ult.tel || tel, n = waNum(telv);
@@ -543,6 +557,30 @@
     const m = modal(`<h2>Gift card ${esc(cod)}</h2><div class="gcard" style="--c:${esc(D.local.color)}"><small>${esc(D.local.nombre)}</small><b>${money(monto)}</b><span>${esc(cod)}</span>${para ? `<em>Para ${esc(para)}</em>` : ''}</div><p class="sub" style="margin:12px 0">Mandale este mensaje a quien la regala, o sacale captura a la tarjeta.</p><div class="lnk" style="white-space:pre-line">${esc(txt)}</div>
       <div class="mact"><button type="button" class="btn gh" data-x>Cerrar</button><a class="btn dk" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">💬 Mandar por WhatsApp</a></div>`);
     m.querySelector('[data-x]').onclick = () => m.remove();
+  }
+
+  // ===================== Seña por Mercado Pago (link por WhatsApp) =====================
+  function pedirSena(t) {
+    const l = D.local, resta = Math.max(0, t.precio - t.cobrado);
+    const sug = l.sena_modo === 'fijo' ? Math.min(l.sena_valor, resta) : l.sena_modo === 'porcentaje' ? Math.round(t.precio * l.sena_valor / 100) : Math.round(t.precio * .3);
+    const m = modal(`<h2>Pedir seña · ${esc(t.nombre)}</h2><p class="sub" style="margin:-8px 0 12px;font-size:13.5px">Se arma un link de Mercado Pago: la plata te entra a tu cuenta y queda anotada sola en la caja.</p><form novalidate>
+      <label class="fld"><span>Monto</span><input name="m" inputmode="numeric" value="${Math.max(100, sug)}"></label><div class="rmed" style="margin-top:-6px"><label><input type="radio" name="q" value="${Math.max(100, sug)}">Seña</label><label><input type="radio" name="q" value="${resta}">Todo (${money(resta)})</label></div>
+      <div class="mact"><button type="button" class="btn gh" data-x>Cancelar</button><button class="btn dk">Armar link</button></div></form>`);
+    const f = m.querySelector('form');
+    $$('input[name=q]', m).forEach(i => i.onchange = () => { f.m.value = i.value; });
+    m.querySelector('[data-x]').onclick = () => m.remove();
+    f.onsubmit = async e => {
+      e.preventDefault(); const monto = +String(f.m.value).replace(/\D/g, '') || 0; if (monto < 100) return toast('El mínimo es $100');
+      const b = f.querySelector('.dk'); b.disabled = true; b.textContent = 'Armando…';
+      try {
+        const { data } = await FID.sb.auth.getSession();
+        const r = await fetch(C.url + '/functions/v1/tur-pago', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.key, Authorization: 'Bearer ' + (data.session && data.session.access_token) }, body: JSON.stringify({ turno: t.id, monto }) });
+        const j = await r.json().catch(() => ({})); if (!r.ok || !j.url) throw new Error(j.error || 'No se pudo armar el link');
+        const n = waNum(t.tel), msg = `¡Hola ${String(t.nombre).split(' ')[0]}! Para confirmar tu turno del ${diaTxt(diaDe(t.inicio)).toLowerCase()} a las ${hora(t.inicio)} en ${l.nombre}, te paso el link para pagar ${monto >= resta ? 'el turno' : 'la seña'} de ${money(monto)} con Mercado Pago: ${j.url}`;
+        m.querySelector('.in').innerHTML = `<h2>Link listo ✔</h2><p class="sub" style="margin-bottom:10px">Cuando pague, aparece solo en la agenda y en la caja.</p><div class="lnk">${esc(j.url)}</div><div class="mact"><button type="button" class="btn gh" data-cp>Copiar link</button>${n ? `<a class="btn dk" href="https://wa.me/${n}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">💬 Mandar por WhatsApp</a>` : ''}</div>`;
+        m.querySelector('[data-cp]').onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(j.url) : Promise.reject()).then(() => toast('Link copiado'), () => toast(j.url));
+      } catch (x) { toast(x.message); b.disabled = false; b.textContent = 'Armar link'; }
+    };
   }
 
   const VISTAS = { agenda: [vAgenda, eAgenda], clientes: [vClientes, eClientes], caja: [vCaja, eCaja], reportes: [vReportes, eReportes], paquetes: [vPaquetes, ePaquetes],

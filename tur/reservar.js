@@ -6,7 +6,7 @@
   const slug = ((location.pathname.match(/\/turnos\/([a-z0-9-]{3,40})\/?$/i) || [])[1] || new URLSearchParams(location.search).get('l') || '').toLowerCase();
   const MK = 'tur-mis-' + slug, CK = 'tur-cliente';
 
-  let L = null, S = [], P = [];
+  let L = null, S = [], P = [], espera = null;
   const st = { paso: 'srv', cart: [], extras: new Set(), prof: null, fecha: null, t: null, hora: '', dias: [], libres: [], pag: 0, cat: '', q: '', abiertos: new Set(), reemplaza: null, enviando: false };
 
   // ===== Ayudantes =====
@@ -40,6 +40,16 @@
   const servDe = id => S.find(s => s.id === id);
   const carrito = () => st.cart.map(servDe).filter(Boolean);
   const extrasDe = s => (s.extras || []).filter(x => st.extras.has(x.id));
+  const senaDe = precio => { const z = L && L.sena; if (!z) return 0; return z.modo === 'fijo' ? Math.min(z.valor, precio) : Math.round(precio * Math.min(z.valor, 100) / 100); };
+  async function pagarSena(cod, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = 'Abriendo Mercado Pago…'; }
+    try {
+      const r = await fetch(C.url + '/functions/v1/tur-pago', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.key }, body: JSON.stringify({ codigo: cod }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.url || !/^https:\/\/[a-z0-9.-]*mercadopago\.com(\.ar)?\//.test(j.url)) throw new Error(j.error || 'No se pudo abrir Mercado Pago. Probá de nuevo.');
+      location.href = j.url;
+    } catch (e) { toast(e.message); if (btn) { btn.disabled = false; btn.textContent = '💳 Pagar la seña con Mercado Pago'; } }
+  }
   function totales() {
     let min = 0, precio = 0;
     carrito().forEach(s => { min += s.minutos; precio += s.precio; extrasDe(s).forEach(x => { min += x.minutos; precio += x.precio; }); });
@@ -176,7 +186,8 @@
       <form id="f-datos" novalidate><label class="fld"><span>Tu nombre</span><input name="n" maxlength="40" autocomplete="name" placeholder="Ej: Lucía" value="${esc(c.n || '')}"></label>
       <label class="fld"><span>Tu celular (WhatsApp)</span><input name="t" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="Ej: 351 555 1234" value="${esc(c.t || '')}"></label>
       <label class="chk"><input type="checkbox" name="ok"><span>Acepto que ${esc(L.nombre)} guarde mi nombre y celular para este turno y me escriba por WhatsApp sobre él. Alephia los guarda por cuenta del local.</span></label>
-      <button class="btn" id="b-ok">Confirmar turno</button></form>
+      ${senaDe(T.precio) ? `<div class="aviso" style="margin-bottom:12px">💳 Para confirmar el turno pagás una seña de <b>${money(senaDe(T.precio))}</b> con Mercado Pago. Tenés ${L.sena.minutos} minutos; si no, el horario se libera. El resto lo pagás en el local.</div>` : ''}
+      <button class="btn" id="b-ok">${senaDe(T.precio) ? 'Reservar y pagar la seña' : 'Confirmar turno'}</button></form>
       <p class="nota">${L.cancelar_horas ? `Podés cancelar o cambiar el turno desde tu celu hasta ${L.cancelar_horas} ${L.cancelar_horas === 1 ? 'hora' : 'horas'} antes.` : 'Podés cancelar o cambiar el turno desde tu celu.'}</p>`;
   }
 
@@ -258,10 +269,11 @@
       guardarTurno(r.codigo, r.turno.inicio);
       history.replaceState(null, '', location.pathname + location.search + '#t=' + r.codigo);
       confirmado(r.codigo, r.turno, true);
+      if (r.turno.estado === 'pendiente') pagarSena(r.codigo, document.getElementById('b-pagar'));
     } catch (x) {
       toast(x.message);
       if (/no está libre/.test(x.message)) { st.paso = 'cuando'; await elegirDia(st.fecha); return; }
-      b.disabled = false; b.textContent = 'Confirmar turno';
+      b.disabled = false; b.textContent = senaDe(totales().precio) ? 'Reservar y pagar la seña' : 'Confirmar turno';
     } finally { st.enviando = false; }
   }
 
@@ -274,19 +286,22 @@
   function confirmado(cod, T, nuevo) {
     const n = waNum(T.local.wa);
     const msg = `¡Hola! Reservé un turno en ${T.local.nombre}: ${T.servicio}, el ${fLarga(T.inicio)} a las ${fHora(T.inicio)}${T.profesional ? ' con ' + T.profesional : ''}. Soy ${T.nombre}.`;
-    const cancel = T.estado === 'cancelado', pasado = new Date(T.inicio) < Date.now();
+    const cancel = T.estado === 'cancelado', pasado = new Date(T.inicio) < Date.now(), pend = T.estado === 'pendiente';
+    clearInterval(espera);
     let h = cabecera() + `<div class="ok"><div class="okc">`;
-    if (cancel) h += `<div class="ic" style="background:#fee2e2">✕</div><h2>Turno cancelado</h2><p class="sub" style="margin-top:6px">${T.cancelado_por === 'local' ? 'El local canceló este turno. Escribiles si querés coordinar otro.' : 'Cancelaste este turno. ¡Te esperamos otro día!'}</p>`;
+    if (pend) h += `<div class="ic" style="background:#fef3c7">⏳</div><h2>Falta la seña</h2><p class="sub" style="margin-top:6px">Tu horario está guardado hasta las <b>${esc(fHora(T.pago_vence))}</b>. Pagá la seña de <b>${money(T.sena)}</b> para confirmarlo.</p><button class="btn" id="b-pagar" style="margin-top:14px">💳 Pagar la seña con Mercado Pago</button><p class="nota">Si ya pagaste, esperá unos segundos: esta pantalla se actualiza sola.</p>`;
+    else if (cancel) h += `<div class="ic" style="background:#fee2e2">✕</div><h2>Turno cancelado</h2><p class="sub" style="margin-top:6px">${T.cancelado_por === 'local' ? 'El local canceló este turno. Escribiles si querés coordinar otro.' : 'Cancelaste este turno. ¡Te esperamos otro día!'}</p>`;
     else if (nuevo) h += `<div class="ic">✅</div><h2>¡Turno confirmado!</h2><p class="sub" style="margin-top:6px">Te esperamos, ${esc(String(T.nombre).split(' ')[0])}.</p>`;
     else h += `<div class="ic">📅</div><h2>Tu turno</h2>${pasado ? '<p class="sub" style="margin-top:6px">Este turno ya pasó.</p>' : ''}`;
     h += `<div class="res"><div><span>Servicio</span><b>${esc(T.servicio)}</b></div>${(T.items || []).some(i => (i.extras || []).length) ? `<div><span>Adicionales</span><b>${esc(T.items.flatMap(i => i.extras || []).map(x => x.n).join(', '))}</b></div>` : ''}<div><span>Día</span><b>${esc(may(fLarga(T.inicio)))}</b></div><div><span>Hora</span><b>${esc(fHora(T.inicio))} a ${esc(fHora(T.fin))} h</b></div>${T.profesional ? `<div><span>Con</span><b>${esc(T.profesional)}</b></div>` : ''}<div><span>Total</span><b>${money(T.precio)}</b></div>${T.local.direccion ? `<div><span>Dónde</span><b>${esc(T.local.direccion)}</b></div>` : ''}</div>`;
     h += '<div class="acts">';
-    if (!cancel && n && nuevo) h += `<a class="btn wa" href="https://wa.me/${n}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">💬 Avisar por WhatsApp</a>`;
-    if (!cancel && !pasado) h += `<a class="btn gh" href="${esc(calLink(T))}" target="_blank" rel="noopener">📆 Agregar a mi calendario</a>`;
-    if (T.puede_cancelar) h += `<button class="btn gh" id="b-cambiar">🔁 Cambiar día u horario</button><button class="btn gh" id="b-cancelar" style="color:var(--bad)">Cancelar turno</button>`;
+    if (T.sena && T.cobrado && !cancel) h += `<p class="nota" style="margin:-6px 0 4px">💳 Seña pagada: ${money(Math.min(T.cobrado, T.precio))}. ${T.precio > T.cobrado ? 'En el local pagás ' + money(T.precio - T.cobrado) + '.' : ''}</p>`;
+    if (!cancel && !pend && n && nuevo) h += `<a class="btn wa" href="https://wa.me/${n}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">💬 Avisar por WhatsApp</a>`;
+    if (!cancel && !pend && !pasado) h += `<a class="btn gh" href="${esc(calLink(T))}" target="_blank" rel="noopener">📆 Agregar a mi calendario</a>`;
+    if (T.puede_cancelar) h += `${pend ? '' : '<button class="btn gh" id="b-cambiar">🔁 Cambiar día u horario</button>'}<button class="btn gh" id="b-cancelar" style="color:var(--bad)">Cancelar turno</button>`;
     else if (!cancel && !pasado && n) h += `<a class="btn gh" href="https://wa.me/${n}" target="_blank" rel="noopener">💬 Escribirle al local</a>`;
     h += `<button class="btn ${nuevo || cancel ? 'gh' : ''}" id="b-otro">Sacar otro turno</button></div>`;
-    if (nuevo) h += `<p class="nota">Guardamos tu turno en este celu: volvé a esta página para verlo, cambiarlo o cancelarlo.${T.local.cancelar_horas ? ` Se puede hasta ${T.local.cancelar_horas} ${T.local.cancelar_horas === 1 ? 'hora' : 'horas'} antes.` : ''}</p>`;
+    if (nuevo && !pend) h += `<p class="nota">Guardamos tu turno en este celu: volvé a esta página para verlo, cambiarlo o cancelarlo.${T.local.cancelar_horas ? ` Se puede hasta ${T.local.cancelar_horas} ${T.local.cancelar_horas === 1 ? 'hora' : 'horas'} antes.` : ''}</p>`;
     else if (!cancel && !T.puede_cancelar && !pasado) h += `<p class="nota">Ya no se puede cancelar por acá: escribile al local.</p>`;
     h += `</div></div><div class="foot">Reservas online por <b>Alephia</b></div>`;
     app.innerHTML = h; window.scrollTo(0, 0);
@@ -296,6 +311,9 @@
       if (!bc.dataset.sure) { bc.dataset.sure = 1; bc.textContent = '¿Seguro? Tocá de nuevo para cancelar'; return; }
       try { const r = await rpc('tur_cancelar', { p_codigo: cod }); olvidarTurno(cod); toast('Turno cancelado'); confirmado(cod, r, false); } catch (x) { toast(x.message); }
     };
+    const bp = document.getElementById('b-pagar');
+    if (bp) bp.onclick = () => pagarSena(cod, bp);
+    if (pend) espera = setInterval(async () => { if (document.hidden) return; try { const N = await rpc('tur_mi_turno', { p_codigo: cod }); if (N && N.estado !== 'pendiente') { confirmado(cod, N, N.estado === 'confirmado'); if (N.estado === 'confirmado') toast('¡Seña recibida! Tu turno está confirmado'); } } catch (e) {} }, 4000);
     const bm = document.getElementById('b-cambiar');
     if (bm) bm.onclick = () => { Object.assign(st, { paso: 'srv', cart: [], prof: null, t: null, fecha: null, reemplaza: cod }); st.extras.clear(); history.replaceState(null, '', location.pathname + location.search); pintar(); window.scrollTo(0, 0); };
   }

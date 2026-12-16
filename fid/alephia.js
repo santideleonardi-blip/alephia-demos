@@ -157,7 +157,7 @@
   function vTurnos() {
     const ls = T.locales || [];
     return `<div class="stit"><h2>📅 Turnero · páginas de reservas</h2><small>Cada local tiene su página <b>/turnos/link</b>. Si está unido a un cartel, el dueño lo maneja desde la pestaña Reservas de su panel.</small><div class="sp"><button class="abtn amb" id="t-new">+ Nuevo turnero</button></div></div>
-      <div>${ls.map(l => `<div class="arow ${l.activo ? '' : 'off'}"><div class="nm"><div class="av" style="background:${esc(FID.colorOk(l.color))}">${esc(l.emoji)}</div><div><b>${esc(l.nombre)}</b><small>${[l.rubro ? esc(l.rubro) : '', l.profesionales + ' en el equipo', l.servicios + ' servicios', l.cartel ? '🏷️ Unido a ' + esc(l.cartel) : 'Sin cartel', l.duenos.length ? esc(l.duenos.join(', ')) : l.invitados.length ? 'Invitado: ' + esc(l.invitados.join(', ')) : (l.cartel ? '' : 'Sin dueño')].filter(Boolean).join(' · ')}</small></div></div>
+      <div>${ls.map(l => `<div class="arow ${l.activo ? '' : 'off'}"><div class="nm"><div class="av" style="background:${esc(FID.colorOk(l.color))}">${esc(l.emoji)}</div><div><b>${esc(l.nombre)}</b><small>${[l.rubro ? esc(l.rubro) : '', l.profesionales + ' en el equipo', l.servicios + ' servicios', l.cartel ? '🏷️ Unido a ' + esc(l.cartel) : 'Sin cartel', l.mp ? '💳 Mercado Pago' + (l.mp === 'prueba' ? ' (prueba)' : '') : '', l.duenos.length ? esc(l.duenos.join(', ')) : l.invitados.length ? 'Invitado: ' + esc(l.invitados.join(', ')) : (l.cartel ? '' : 'Sin dueño')].filter(Boolean).join(' · ')}</small></div></div>
         <div class="pay"><b>${l.proximos} por venir</b><small style="color:#8c8a9b;display:block">${l.mes} en los últimos 30 días</small></div>
         <button class="sw ${l.activo ? 'on' : ''}" data-tsw="${esc(l.id)}"><span class="t"></span>${l.activo ? 'Activo' : 'Pausado'}</button>
         <div class="ac"><button data-ted="${esc(l.id)}">Editar</button><a href="${esc(FID.C.sitio + '/turnos/' + l.slug)}" target="_blank" rel="noopener">Ver</a></div></div>`).join('') || '<div class="empty" style="border-color:#33354d">Todavía no hay turneros. Tocá “+ Nuevo turnero”.</div>'}</div>
@@ -182,13 +182,15 @@
       <p class="sub" style="font-size:12.5px;margin:-6px 0 12px">Unido a un cartel: el dueño de ese cartel maneja las reservas desde su mismo panel y el cartel muestra "Sacá tu turno".</p>
       <label class="fld"><span>Email del dueño (si no tiene cartel)</span><input name="email" type="email" placeholder="dueña@mail.com"></label>
       ${l.duenos.length || l.invitados.length ? `<p class="sub" style="font-size:12.5px;margin:-6px 0 12px">Ya pueden entrar: ${esc(l.duenos.concat(l.invitados).join(', '))}</p>` : ''}
-      ${nu ? '<label class="chk2" style="display:flex;gap:8px;align-items:center;font-weight:800;margin-bottom:12px"><input type="checkbox" name="ej"> Cargar servicios y equipo de ejemplo (estética)</label>' : ''}
+      ${nu ? '<label class="chk2" style="display:flex;gap:8px;align-items:center;font-weight:800;margin-bottom:12px"><input type="checkbox" name="ej"> Cargar servicios y equipo de ejemplo (estética)</label>' : `<label class="fld"><span>Mercado Pago del local (Access Token) ${l.mp ? '· <b style="color:#16a34a">conectado' + (l.mp === 'prueba' ? ' (prueba)' : '') + '</b>' : '· sin conectar'}</span><input name="mp" type="password" autocomplete="off" placeholder="${l.mp ? 'Dejalo vacío para no cambiarlo' : 'APP_USR-…'}"></label>${l.mp ? '<button type="button" class="btn gh sm" id="t-mpx" style="margin:-6px 0 12px;color:var(--bad)">Desconectar Mercado Pago</button>' : ''}<p class="sub" style="font-size:12.5px;margin:-4px 0 12px">Se saca de Mercado Pago → Tus integraciones → Credenciales de producción, con la cuenta del local. Las señas le entran directo a esa cuenta.</p>`}
       <div class="mact">${nu ? '' : '<button type="button" class="btn gh" id="t-del" style="margin-right:auto;color:var(--bad)">Eliminar</button>'}<button type="button" class="btn gh" id="t-cn">Cancelar</button><button class="btn dk">${nu ? 'Crear' : 'Guardar'}</button></div></form>`);
     const f = m.querySelector('form');
     if (nu) f.nombre.oninput = () => { if (!f.slug.dataset.tocado) f.slug.value = slugDe(f.nombre.value); };
     if (nu) f.slug.oninput = () => { f.slug.dataset.tocado = 1; };
     $$('[data-c]', f).forEach(b => b.onclick = () => { col = b.dataset.c; $$('[data-c]', f).forEach(x => x.classList.toggle('on', x === b)); });
     m.querySelector('#t-cn').onclick = () => m.remove();
+    const mpx = m.querySelector('#t-mpx');
+    if (mpx) mpx.onclick = async () => { if (!mpx.dataset.sure) { mpx.dataset.sure = 1; mpx.textContent = '¿Seguro? Tocá de nuevo'; return; } try { await rpc('tur_admin_mp', { p_local: l.id, p_token: '' }); m.remove(); toast('Mercado Pago desconectado'); await recargar(); } catch (e) { toast(e.message); } };
     const del = m.querySelector('#t-del');
     if (del) del.onclick = async () => { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = '¿Seguro? Se borran sus turnos. Tocá de nuevo'; return; } try { await rpc('tur_admin_borrar', { p_id: l.id }); m.remove(); toast('Turnero eliminado'); await recargar(); } catch (e) { toast(e.message); } };
     f.onsubmit = async e => {
@@ -197,6 +199,7 @@
       if (nu && !/^[a-z0-9-]{3,40}$/.test(f.slug.value)) return toast('El link: solo minúsculas, números y guiones (3 a 40)');
       try {
         await rpc('tur_admin_guardar', { p: { id: nu ? null : l.id, slug: nu ? f.slug.value : undefined, nombre: f.nombre.value, rubro: f.rubro.value, emoji: f.emoji.value, color: col, wa: f.wa.value, direccion: f.dir.value, fid_local_id: f.fid.value || null, email_dueno: f.email.value, ejemplo: nu && f.ej.checked } });
+        if (!nu && f.mp.value.trim()) await rpc('tur_admin_mp', { p_local: l.id, p_token: f.mp.value.trim() });
         m.remove(); toast(nu ? 'Turnero creado ✔' : 'Guardado ✔'); await recargar();
       } catch (x) { toast(x.message); }
     };
